@@ -35,7 +35,7 @@ partial class Studio : Window
         PreviewKeyDown += (_, e) => { if (!busy) Guard(() => KeyPress(e)); };
         Refresh();
     }
-    void Caption() => Title = "Contour CAD   0.9.13     /     " + (name == "" ? L("Без име", "Untitled") : name) + (Dirty ? "   *" : "");
+    void Caption() => Title = "Contour CAD   0.9.14     /     " + (name == "" ? L("Без име", "Untitled") : name) + (Dirty ? "   *" : "");
     internal Exception testFailure;
     internal bool testing;
     internal bool Busy => busy;

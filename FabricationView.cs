@@ -43,7 +43,7 @@ partial class MetalWindow
             host.ReleaseMouseCapture();
         };
         host.LostMouseCapture += (_, _) => { dragBend = false; if (bendMode) guide.Data = null; };
-        host.MouseLeave += (_, _) => guide.Data = null;
+        host.MouseLeave += (_, _) => { if(rejectedPosition==null) guide.Data=null; };
         host.MouseMove += (_, e) =>
         {
             if (dragBend) { TraceBend(e.GetPosition(blank)); return; }

@@ -17,7 +17,7 @@ class Workbench : Window
     protected void Docked(UIElement child, Dock side) { DockPanel.SetDock(child, side); root.Children.Add(child); }
     protected Workbench(Studio studio, string title)
     {
-        app = studio; Title = "Contour CAD   0.9.13    /    " + title;
+        app = studio; Title = "Contour CAD   0.9.14    /    " + title;
         Width = Math.Min(1380, SystemParameters.WorkArea.Width); Height = Math.Min(880, SystemParameters.WorkArea.Height);
         MinWidth = 950; MinHeight = 590; WindowStartupLocation = WindowStartupLocation.CenterOwner;
         app.StyleWindow(this); Content = root; root.Background = Background = app.Soft; FontSize = 13;
@@ -55,7 +55,7 @@ class Workbench : Window
         var f = new SaveFileDialog { FileName = string.Concat(title.Split(Path.GetInvalidFileNameChars())), Filter = ext.ToUpperInvariant() + "|*." + ext, DefaultExt = "." + ext };
         if (f.ShowDialog(this) == true) { Kernel.Atomic(f.FileName, content); status.Text = f.FileName; }
     }
-    protected async void Compute(object request, Action<Result> done)
+    protected async void Compute(object request, Action<Result> done, Action<Exception> rejected = null)
     {
         if (running) return;
         running = true; root.IsEnabled = false; Cursor = Cursors.Wait;
@@ -65,7 +65,7 @@ class Workbench : Window
             var result = await Task.Run(() => app.kernel.Run(request));
             status.Text = ""; running = false; done(result);
         }
-        catch (Exception e) { status.Text = e.Message; Error(e); }
+        catch (Exception e) { status.Text = e.Message; if (rejected != null) rejected(e); else Error(e); }
         finally { running = false; root.IsEnabled = true; Cursor = null; }
     }
 }

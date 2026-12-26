@@ -3,6 +3,29 @@ partial class MetalWindow
     ComboBox bendAxis, bendPick;
     TextBox bendAngle, bendOffset;
     bool bendMode, dragBend;
+    double? rejectedPosition;
+    int rejectedIndex;
+    string rejectedAxis;
+    Button retryReverse;
+    Point dragOrigin;
+    bool followMotion;
+    void ClearRejected()
+    {
+        rejectedPosition=null;
+        if(retryReverse!=null) retryReverse.Visibility=Visibility.Collapsed;
+        guide.Stroke=Paint("#006AA3");
+        guide.Data=null;
+    }
+    void RejectBend(Exception ex)
+    {
+        ArmBend();
+        status.Text=ex.Message+"  ·  "+T("Преместете червената линия или променете ъгъла и натиснете „Задай“.","Move the red line or change the angle and click Set.");
+        if(!double.TryParse(bendOffset.Text.Replace(',','.'),NumberStyles.Float,CultureInfo.InvariantCulture,out double d) || !double.IsFinite(d))return;
+        rejectedPosition=d; rejectedIndex=bendPick.SelectedIndex; rejectedAxis=Axis;
+        retryReverse.Visibility=Visibility.Visible;
+        guide.Stroke=Paint("#D43527");
+        DrawBendGuide(d);
+    }
     bool autoEdge, syncing;
     string edgeAxis = "Y";
     int AutoIndex => tray ? 2 : 3;
@@ -42,6 +65,11 @@ partial class MetalWindow
         };
         Tool(row,T("Влачи","Drag"),()=>Run("bend",true),true);
         Tool(row,T("Задай","Set"),()=>Run("offset",true));
+        retryReverse=Tool(options,T("Обърни и опитай отново","Reverse and retry"),()=>{
+            bendAngle.Text=Exact(-Parse(bendAngle));
+            ApplyBend();
+        });
+        retryReverse.Visibility=Visibility.Collapsed;
         Note(options,T("Кутия · „От ръб“ → „Влачи“. Започнете близо до края и влачете навътре. При втора ос ъглите се изрязват.", "Box · Edge → Drag. Start near an edge and drag inward. A second axis trims the corners."));
     }
     void ArmBend()
@@ -52,6 +80,7 @@ partial class MetalWindow
     }
     void StopBend()
     {
+        ClearRejected();
         bendMode = false;
         if (dragBend) { dragBend = false; host.ReleaseMouseCapture(); }
     }
@@ -60,6 +89,12 @@ partial class MetalWindow
     {
         if (running || Offset(p,"Y") < 0 || Offset(p,"Y") > last.Length || Offset(p,"X") < 0 || Offset(p,"X") > SheetWidth) return;
         double x = Offset(p,"Y"), y = Offset(p,"X");
+        followMotion=false; dragOrigin=p;
+        if(rejectedPosition is double d && bendPick.SelectedIndex==rejectedIndex && Axis==rejectedAxis && Math.Abs(Offset(p,Axis)-d)*patternScale<10)
+        {
+            ClearRejected(); dragBend=host.CaptureMouse(); TraceBend(p); return;
+        }
+        ClearRejected();
         if (autoEdge) edgeAxis = Math.Min(x,last.Length-x) < Math.Min(y,SheetWidth-y) ? "Y" : "X";
         int hit = Array.FindIndex(last.Bends,0,bendPick.Items.Count-1,b => {
             bool h = Horizontal(b);
@@ -72,14 +107,29 @@ partial class MetalWindow
             edgeAxis = Horizontal(last.Bends[hit]) ? "X" : Spec.BendAxis;
             bendPick.SelectedIndex = hit+1;
         }
-        else if (bendPick.SelectedIndex > 0) bendPick.SelectedIndex = 0;
+        else
+        {
+            followMotion=autoEdge && !tray && last.Bends.Length==2;
+            if (bendPick.SelectedIndex > 0) bendPick.SelectedIndex = 0;
+        }
         dragBend = host.CaptureMouse();
         TraceBend(p);
     }
     void TraceBend(Point p)
     {
+        var delta=p-dragOrigin;
+        if(followMotion && delta.Length>6)
+        {
+            if(Math.Abs(delta.Y)>1.5*Math.Abs(delta.X)) edgeAxis="X";
+            if(Math.Abs(delta.X)>1.5*Math.Abs(delta.Y)) edgeAxis="Y";
+        }
         double d = Math.Round(Offset(p,Axis),2);
         bendOffset.Text = Exact(d);
+        DrawBendGuide(d);
+        status.Text = Axis + "    " + bendOffset.Text + " mm    ·    " + bendAngle.Text + "°";
+    }
+    void DrawBendGuide(double d)
+    {
         double x = patternLeft + d*patternScale, y = patternBottom - d*patternScale;
         double lo = 0, hi = Axis == "X" ? last.Length : SheetWidth;
         if (tray)
@@ -97,7 +147,6 @@ partial class MetalWindow
         guide.Data = Axis == "X"
             ? new LineGeometry(new Point(patternLeft+lo*patternScale,y),new Point(patternLeft+hi*patternScale,y))
             : new LineGeometry(new Point(x,patternBottom-lo*patternScale),new Point(x,patternBottom-hi*patternScale));
-        status.Text = Axis + "    " + bendOffset.Text + " mm    ·    " + bendAngle.Text + "°";
     }
     void DropBend(Point p)
     {
@@ -120,10 +169,10 @@ partial class MetalWindow
                 sheetTransform.Matrix = zoom;
                 bendPick.SelectedIndex = Array.FindIndex(res.Bends,0,bendPick.Items.Count-1,b=>Horizontal(b)==(selectedAxis=="X") && Math.Abs(b[0]-position)<.00001)+1;
                 ArmBend();
-            });
+            },RejectBend);
 
         }
-        catch(Exception ex) { Error(ex); }
+        catch(Exception ex) { RejectBend(ex); }
     }
     static MetalSpec BoxBend(MetalSpec m, Result data, int index, string axis, double position, double angle)
     {

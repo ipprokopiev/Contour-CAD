@@ -94,7 +94,7 @@ partial class Studio
             var mark = Mark(35); mark.Margin = new Thickness(27, 11, 10, 8); head.Children.Add(mark);
             var brand = Text("Contour CAD", 18, ui.Ink, true);
             head.Children.Add(brand);
-            var version = Text("0.9.13", 13, ui.Muted); version.Margin = new Thickness(10, 3, 0, 0); head.Children.Add(version);
+            var version = Text("0.9.14", 13, ui.Muted); version.Margin = new Thickness(10, 3, 0, 0); head.Children.Add(version);
             var footer = new DockPanel { Margin = new Thickness(25, 10, 25, 11) };
             DockPanel.SetDock(footer, Dock.Bottom); root.Children.Add(footer);
             var cancel = ActionButton(initial ? T("Изход", "Exit") : T("Отказ", "Cancel"), Close);

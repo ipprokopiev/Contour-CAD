@@ -146,6 +146,13 @@ static partial class Tests
         var defaultSheet = new MetalWindow(ui, false);
         Check(defaultSheet.ReadSpec().Holes.Length == 0);
         Check(Build(defaultSheet.ReadSpec()).Bends.Length == 0);
+        var leftWall=MetalWindow.PlaceBend(MetalSpec.Blank,plain,-1,"Y",29.3,90);
+        var photo=MetalWindow.PlaceBend(leftWall,Build(leftWall),-1,"Y",77.3,90);
+        var flatPhoto=Build(photo);
+        Check(flatPhoto.Bends.Length==2);
+        Reject(()=>Build(MetalWindow.PlaceBend(photo,flatPhoto,-1,"Y",49.3,120)));
+        Check(Build(MetalWindow.PlaceBend(photo,flatPhoto,-1,"Y",49.3,-120)).Bends.Length==3);
+        Check(Build(MetalWindow.PlaceBend(photo,flatPhoto,-1,"X",15,90)).Bends.Length==3);
         var first = MetalWindow.PlaceBend(MetalSpec.Blank,plain,-1,"X",25,90);
         var second = MetalWindow.PlaceBend(first,Build(first),-1,"X",75,-60);
         var pair = Build(second);
