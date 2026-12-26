@@ -20,27 +20,33 @@ partial class MetalWindow
     {
         root.Children.Add(host);
         host.Background = app.StagePaint;
-        scene.Camera = cam; host.Children.Add(scene); host.Children.Add(cube); host.Children.Add(flatView);
+        scene.Camera = cam; host.Children.Add(scene); host.Children.Add(lipLayer); host.Children.Add(cube); host.Children.Add(flatView);
         flatView.Child = blank; flatView.RenderTransform = sheetTransform;
         var nav = new WrapPanel { Background = PanelColor, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 12) };
         foreach (var (name, a, b) in new[] { ("ISO", -.92, .53), ("XY", -Math.PI / 2, 1.57079), ("XZ", -Math.PI / 2, 0), ("YZ", 0d, 0d) })
             Tool(nav, name, () => { if (flat) { Run("view", false); } yaw = a; pitch = b; FitModel(); });
         Tool(nav, T("Побери", "Fit"), () => { if (flat) DrawFlat(); else FitModel(); });
         host.Children.Add(nav);
-        PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && placing) { EndPlacement(); status.Text = T("Разгъвка", "Flat pattern"); e.Handled = true; } };
+        PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && (placing || bendMode)) { EndPlacement(); status.Text = T("Разгъвка", "Flat pattern"); e.Handled = true; } };
         Point prev = default;
         host.MouseDown += (_, e) =>
         {
             if (cube.IsMouseOver || nav.IsMouseOver || Mouse.Captured is System.Windows.Controls.Primitives.Thumb) return;
+            if (bendMode && flat && e.ChangedButton == MouseButton.Left) { StartBend(e.GetPosition(blank)); e.Handled = true; return; }
             if (placing && flat && e.ChangedButton is MouseButton.Left or MouseButton.Right) { PlaceHole(e.GetPosition(blank), e.ChangedButton == MouseButton.Right); e.Handled = true; return; }
             displayEdges.Restore(); prev = e.GetPosition(host); host.CaptureMouse();
             if (frame && e.ChangedButton == MouseButton.Left && VisualTreeHelper.HitTest(scene, prev) is RayMeshGeometry3DHitTestResult hit && hit.ModelHit is GeometryModel3D gm) Highlight(models.IndexOf(gm));
         };
         host.LostMouseCapture += (_, _) => displayEdges.Restore();
-        host.MouseUp += (_, _) => host.ReleaseMouseCapture();
+        host.MouseUp += (_, e) => {
+            if (dragBend && e.ChangedButton == MouseButton.Left) DropBend(e.GetPosition(blank));
+            host.ReleaseMouseCapture();
+        };
+        host.LostMouseCapture += (_, _) => { dragBend = false; if (bendMode) guide.Data = null; };
         host.MouseLeave += (_, _) => guide.Data = null;
         host.MouseMove += (_, e) =>
         {
+            if (dragBend) { TraceBend(e.GetPosition(blank)); return; }
             if (placing && flat && !running && !host.IsMouseCaptured)
             {
                 if (nav.IsMouseOver) guide.Data = null; else PreviewShape(e.GetPosition(blank));
@@ -55,7 +61,7 @@ partial class MetalWindow
                 var up = Vector3D.CrossProduct(right, cam.LookDirection); up.Normalize();
                 focus += (-d.X * right + d.Y * up) * (cam.Width / Math.Max(1, host.ActualWidth));
             }
-            else { yaw += d.X * .009; pitch = Math.Clamp(pitch + d.Y * .009, -1.57079, 1.57079); }
+            else { yaw += d.X * .009; pitch = pitch + d.Y * .009; }
             Look();
         };
         host.MouseWheel += (_, e) =>
@@ -66,7 +72,7 @@ partial class MetalWindow
                 var p = e.GetPosition(flatView); var m = sheetTransform.Matrix;
                 if (m.M11 * k > .25 && m.M11 * k < 15) { m.ScaleAtPrepend(k, k, p.X, p.Y); sheetTransform.Matrix = m; }
             }
-            else { displayEdges.Navigate(true); cam.Width = Math.Clamp(cam.Width / k, .01, 1e7); }
+            else { displayEdges.Navigate(true); cam.Width = Math.Clamp(cam.Width / k, .01, 1e7); PositionLips(); }
         };
         host.SizeChanged += (_, _) => { if (!flat) FitModel(); };
     }
@@ -74,7 +80,8 @@ partial class MetalWindow
     {
         var v = new Vector3D(Math.Cos(yaw) * Math.Cos(pitch), Math.Sin(yaw) * Math.Cos(pitch), Math.Sin(pitch));
         cam.Position = focus + eye * v; cam.LookDirection = -v;
-        app.NavCube(v, cube, yaw, (a, b) => { yaw = a; pitch = b; FitModel(); });
+        app.NavCube(v, cube, yaw, pitch, cam, (a, b) => { yaw = a; pitch = b; FitModel(); }, (a,b) => { yaw = a; pitch = b; Look(); });
+        PositionLips();
     }
     void FitModel()
     {
@@ -180,6 +187,7 @@ partial class MetalWindow
         last = data; flat = unfolded; summary.Children.Clear();
         scene.Visibility = cube.Visibility = flat ? Visibility.Collapsed : Visibility.Visible;
         flatView.Visibility = flat ? Visibility.Visible : Visibility.Collapsed;
+        BuildLips();
         if (flat) DrawFlat(); else DrawSolid();
         void Head(string s) => Heading(s, summary);
         void Info(string s) => Note(summary, s);

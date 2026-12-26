@@ -7,10 +7,14 @@ record MetalSpec
     public double K { get; init; } = .4;
     public double Width { get; init; } = 100;
     public double Relief { get; init; } = 3;
+    public string BendAxis { get; init; } = "Y";
     public double[] Runs { get; init; } = [35, 100, 35];
     public double[] Angles { get; init; } = [90, 90];
     public double[][] Holes { get; init; } = [[17, 20, 10], [17, 80, 10], [161, 20, 10], [161, 80, 10], [89, 50, 24]];
     // Left, right, front, rear. Each pair is the straight length and signed angle.
+    public double[][] LipAngles { get; init; } = [[90],[90],[90],[90]];
+    public double[][] ExtraLips { get; init; } = [[],[],[],[]];
+    public double[] Lips { get; init; } = new double[4];
     public double[][] Flanges { get; init; } = [];
     public double[][] Slots { get; init; } = [];
     public double[][] Windows { get; init; } = [];
@@ -107,7 +111,8 @@ partial class MetalWindow : Workbench
     internal MetalWindow(Studio studio, bool structural, int edit = -1) : base(studio, structural ? (studio.en ? "Frame" : "Рамка") : (studio.en ? "Sheet metal" : "Ламарина"))
     {
         frame = structural; index = edit;
-        Spec = edit < 0 ? (frame ? new() : new() { Holes = [] }) : studio.design.Steps[edit].Metal;
+        autoEdge = !frame && edit < 0;
+        Spec = edit < 0 ? (frame ? new() : MetalSpec.Blank) : studio.design.Steps[edit].Metal;
         Tool(tools, T("Обнови модела", "Update model"), () => Run("view"));
         Tool(tools, edit < 0 ? T("✓  Създай", "✓  Create") : T("✓  Приложи", "✓  Apply"), () => Run("accept"), true);
         if (edit >= 0) Tool(tools, T("+ Като нова операция", "+ As new feature"), () => Run("add"));
@@ -156,12 +161,13 @@ partial class MetalWindow : Workbench
         if (!frame) Icon("Dim", T("Сгъвки CSV", "Bends CSV"), () => Run("csv"));
         Docked(new Border { Background = PanelColor, Child = ribbon, BorderBrush = app.Line, BorderThickness = new Thickness(0, 0, 0, 1) }, Dock.Top);
         Docked(new ScrollViewer { Content = summary, Width = 215, Background = PanelColor, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, Dock.Left);
-        InitScene(); Inputs(Spec); Loaded += (_, _) => Run("view");
+        InitScene(); Inputs(Spec); Loaded += (_, _) => { if (!frame && edit < 0) Run("bend", true); else Run("view"); };
     }
     void Preset(MetalSpec spec)
     {
         EndPlacement();
-        Compute(Request(spec), res => { Remember(spec); Spec = spec; Inputs(spec); ShowResult(res, false); });
+        autoEdge = !frame && (spec.IsTray || spec.Angles.Length == 0);
+        Compute(Request(spec), res => { Remember(spec); Spec = spec; Inputs(spec); ShowResult(res, !frame && !spec.IsTray && spec.Angles.Length == 0); if (flat) ArmBend(); });
     }
     void Mark() { EndPlacement(); status.Text = T("Променени настройки   ·   Натиснете „Обнови модела“ или Enter.", "Settings changed   ·   Select Update model or press Enter."); }
     StackPanel Row(Panel parent)
@@ -196,6 +202,7 @@ partial class MetalWindow : Workbench
             Pair(T("Отстъп по край / ρ, g/cm³", "Edge relief / ρ, g/cm³"), "g", m.Relief, "density", m.Density);
             tray = m.IsTray;
             flangeButton.Visibility = hemButton.Visibility = removeButton.Visibility = tray ? Visibility.Collapsed : Visibility.Visible;
+            BendFields(m);
             if (tray) TrayFields(m);
             else
             {
@@ -263,12 +270,16 @@ partial class MetalWindow : Workbench
             {
                 T = D("t"),
                 R = D("r"),
+                BendAxis = tray ? "Y" : Spec.BendAxis,
                 Width = D("w"),
                 Relief = D("g"),
                 K = D("k"),
                 Density = D("density"),
                 Runs = tray ? [D("base")] : bends.Select(x => Read(x.len.Text)).ToArray(),
                 Angles = tray ? [] : bends.Skip(1).Select(x => Read(x.angle.Text)).ToArray(),
+                ExtraLips = tray ? Enumerable.Range(0,4).Select(i=>ReadReturns(i,false)).ToArray() : [[],[],[],[]],
+                LipAngles = tray ? Enumerable.Range(0,4).Select(i=>ReadReturns(i,true)).ToArray() : [[90],[90],[90],[90]],
+                Lips = tray ? Enumerable.Range(0,4).Select(i=>D("lip"+i)).ToArray() : new double[4],
                 Flanges = tray ? Enumerable.Range(0, 4).Select(i => new[] { D("f" + i), D("a" + i) }).ToArray() : [],
                 Table = Rows("table", 2),
                 Holes = Rows("holes", 3),
@@ -289,6 +300,8 @@ partial class MetalWindow : Workbench
             Compute(Request(data), r =>
             {
                 Remember(data); Spec = data; ShowResult(r, nextFlat ?? flat);
+                if (mode == "offset") Dispatcher.InvokeAsync(ApplyBend);
+                if (mode == "bend") ArmBend();
                 if (mode == "holes") BeginPlacement();
                 if (mode is "accept" or "add") { Append = mode == "add"; DialogResult = true; return; }
                 if (mode == "csv") Save("csv", frame ? "Stock" : "Bends", Csv());

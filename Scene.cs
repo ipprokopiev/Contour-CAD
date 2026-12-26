@@ -153,7 +153,7 @@ partial class Studio
             }
             else
             {
-                yaw -= (p.X - last.X) * .009; pitch = Math.Clamp(pitch + (p.Y - last.Y) * .009, -1.57079, 1.57079);
+                yaw -= (p.X - last.X) * .009; pitch = pitch + (p.Y - last.Y) * .009;
             }
             last = p; Schedule(true);
         };
@@ -220,7 +220,7 @@ partial class Studio
     {
         var v = new Vector3D(Math.Cos(yaw) * Math.Cos(pitch), Math.Sin(yaw) * Math.Cos(pitch), Math.Sin(pitch));
         camera.Position = new Point3D(bounds.X + bounds.SizeX / 2, bounds.Y + bounds.SizeY / 2, bounds.Z + bounds.SizeZ / 2) + pan + v * (span * 4);
-        camera.LookDirection = -v;
+        camera.LookDirection = -v; camera.UpDirection = CameraUp(v,yaw);
         var right = Vector3D.CrossProduct(camera.LookDirection, camera.UpDirection); right.Normalize();
         var up = Vector3D.CrossProduct(right, camera.LookDirection); up.Normalize();
         double Extent(Vector3D axis) => Math.Abs(axis.X) * bounds.SizeX + Math.Abs(axis.Y) * bounds.SizeY + Math.Abs(axis.Z) * bounds.SizeZ;
@@ -229,5 +229,5 @@ partial class Studio
         camera.Width = Math.Max(.001, baseWidth * zoom);
         DrawGround(v); Dimensions3D(right, up, v); Cube(v);
     }
-    void Cube(Vector3D v) => NavCube(v, cube, yaw, View);
+    void Cube(Vector3D v) => NavCube(v, cube, yaw, pitch, camera, View, (a,b) => { sceneEdges.Navigate(true); yaw = a; pitch = b; Orbit(); });
 }

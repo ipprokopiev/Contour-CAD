@@ -49,7 +49,7 @@ partial class Studio
             Host.MouseWheel += (_, e) => { if (!drag) Zoom(e.Delta > 0 ? .85 : 1 / .85); e.Handled = true; };
             Host.MouseDown += (_, e) =>
             {
-                if (nav.IsMouseOver || row.IsMouseOver || drag) return;
+                if (picker!=null || nav.IsMouseOver || row.IsMouseOver || drag) return;
                 Host.Focus(); previous = e.GetPosition(Host); button = e.ChangedButton;
                 if (button == MouseButton.Left)
                 {
@@ -68,7 +68,7 @@ partial class Studio
                 {
                     if (button == MouseButton.Right)
                     {
-                        az -= delta.X * .011; el = Math.Clamp(el + delta.Y * .011, -1.57079, 1.57079);
+                        az -= delta.X * .011; el = el + delta.Y * .011;
                     }
                     else focus += (-delta.X * right + delta.Y * up) / Scale;
                     Camera();
@@ -129,7 +129,7 @@ partial class Studio
         void Camera()
         {
             Basis();
-            ui.NavCube(-eye.LookDirection, nav, az, (a, b) => { az = a; el = b; Fit(); });
+            ui.NavCube(-eye.LookDirection, nav, az, el, eye, (a, b) => { az = a; el = b; Fit(); }, (a,b) => { az = a; el = b; Camera(); });
             Draw();
         }
         Model3DGroup Solid(Body b, string color)
@@ -268,10 +268,26 @@ partial class Studio
                     Cursor = Cursors.Hand
                 });
             }
+            if(regions!=null)
+            {
+                foreach(int i in selectedRegions)
+                {
+                    var path=new PathGeometry { FillRule=FillRule.EvenOdd };
+                    foreach(var contour in regions[i])
+                    {
+                        var pts=contour.Select(p=>Screen(sk.World(new Point(p[0],p[1]),start+distance))).ToArray();
+                        path.Figures.Add(new PathFigure(pts[0],[new PolyLineSegment(pts.Skip(1),true)],true));
+                    }
+                    overlay.Children.Add(new System.Windows.Shapes.Path { Data=path,Stroke=color,StrokeThickness=1.5,Fill=B("#30047ED2"),Tag=-1,Cursor=Cursors.Hand });
+                }
+            }
+            else
+            {
             Ring(near, false);
             int every = original.Items[profile].Type == ShapeType.Circle ? 32 : Math.Max(1, near.Length / 40);
             for (int i = 0; i < near.Length; i += every) Line2(near[i], far[i], color, 1);
             Ring(far, true);
+            }
             var basePt = Screen(sk.World(center, start)); var end = Screen(sk.World(center, start + distance));
             Line2(basePt, end, color, 2);
             var dir = Axis(sk);

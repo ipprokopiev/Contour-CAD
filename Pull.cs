@@ -16,12 +16,18 @@ partial class Studio
     }
     void StartPull()
     {
-        if (doc.Outline(selected).Length < 3)
+        double[][][][] cells=null;
+        if(doc.Items.Length>1)
+        {
+            try { cells=kernel.Regions(doc).Regions; }
+            catch(Exception) { Label(properties,L("Неуспешно разделяне на областите.","Could not split sketch regions.")); }
+        }
+        if (doc.Outline(selected).Length < 3 && !(cells?.Length>0))
         {
             Label(properties, L("Изберете затворен контур. При линии свържете краищата.", "Choose a closed profile. Connect the line endpoints."));
             Btn(properties, L("Към скицата", "Back to sketch"), ShowSketch); return;
         }
-        pull = new Pull(this);
+        pull = new Pull(this,cells);
         stage.Children.Clear(); stage.Children.Add(pull.Host);
         apply = pull.Apply;
         pull.Change();
@@ -33,8 +39,8 @@ partial class Studio
         readonly Sketch original;
         readonly Body[] solids;
         readonly int profile;
-        readonly Point[] loop;
-        readonly Point center;
+        Point[] loop;
+        Point center;
         internal readonly TextBox height, offset;
         internal readonly ComboBox plane;
         internal readonly StackPanel targets = new();
@@ -57,10 +63,17 @@ partial class Studio
         string T(string bg, string en) => ui.L(bg, en);
         Sketch Current => original.Base == null ? original with { Plane = (Plane)plane.SelectedIndex } : original;
         string Caption(string mode) => mode == "Extrude" ? T("Ново тяло", "New body") : ui.Tr(mode);
-        internal Pull(Studio studio)
+        internal Pull(Studio studio,double[][][][] cells=null)
         {
-            ui = studio; original = ui.doc; solids = ui.bodies; profile = ui.selected;
-            loop = original.Outline(profile); var r = Rect.Empty; foreach (var p in loop) r.Union(p);
+            ui = studio; original = ui.doc; solids = ui.bodies; profile = Math.Clamp(ui.selected,0,original.Items.Length-1);
+            loop = original.Outline(profile);
+            if(cells?.Length>0 && (cells.Length>1 || loop.Length<3))
+            {
+                regions=cells;
+                loop=RegionPoints(0);
+                pickButton=ui.Btn(ui.properties,T("Избери области","Select profiles"),OpenPicker);
+            }
+            var r = Rect.Empty; foreach (var p in loop) r.Union(p);
             center = new(r.X + r.Width / 2, r.Y + r.Height / 2);
             Hits = new int[solids.Length];
             if (original.Base == null)
@@ -90,6 +103,7 @@ partial class Studio
                 T("Влачете X, Y или Z за избор на равнина. Влачете бялата стрелка за дължина.", "Drag X, Y or Z to choose a plane. Drag the white arrow for distance.") :
                 T("Влачете стрелката през стената, за да обърнете посоката.", "Drag the arrow through the face to reverse direction."));
             InitView();
+            if(regions!=null) OpenPicker();
             timer.Tick += (_, _) => Inspect();
             height.TextChanged += (_, _) => Change();
             offset.TextChanged += (_, _) => Change();
@@ -121,6 +135,7 @@ partial class Studio
             revision++; timer.Stop(); Ready = confirm.IsEnabled = false;
             Result = []; targets.Children.Clear();
             Style(); RestoreSolids();
+            if(regions!=null && selectedRegions.Length==0) { timer.Stop(); return; }
             try
             {
                 distance = ui.Num(height); start = ui.Num(offset);
@@ -141,7 +156,7 @@ partial class Studio
         {
             if (working || stopped) return;
             timer.Stop(); working = true;
-            int id = revision; var sketch = Current; var h = distance; var z = start;
+            int id = revision; var sketch = Current; var h = distance; var z = start; var picked=selectedRegions;
             var visible = Enumerable.Range(0, solids.Length).Where(i => !ui.hidden.Contains(i)).ToArray();
             try
             {
@@ -149,12 +164,20 @@ partial class Studio
                 {
                     var (fresh, contacts) = await Task.Run(() =>
                     {
-                        var b = preview.Extrude(sketch, profile, h, z).Single();
-                        return (b, preview.Contacts(b, visible.Select(i => solids[i]).ToArray()));
+                        var b = preview.Extrude(sketch, profile, h, z,picked);
+                        return (b, b.Length==1 ? preview.Contacts(b[0], visible.Select(i => solids[i]).ToArray()) : new int[visible.Length]);
                     });
                     if (stopped || id != revision) return;
-                    lastSketch = sketch; lastHeight = h; lastStart = z; tool = fresh;
-                    ghostMesh = fresh.Mesh();
+                    lastSketch = sketch; lastHeight = h; lastStart = z;
+                    if(fresh.Length>1)
+                    {
+                        tool=null; ghostMesh=null; Hits=new int[solids.Length]; Mode="Extrude"; Style();
+                        Result=fresh; ShowResult([]); Ready=confirm.IsEnabled=true;
+                        report.Text=T("Нови тела","New bodies")+" · "+fresh.Length;
+                        description.Text=T("За булева операция изберете свързани области.","Select connected profiles for a Boolean operation."); Draw(); return;
+                    }
+                    tool = fresh[0];
+                    ghostMesh = tool.Mesh();
                     Hits = new int[solids.Length];
                     for (int i = 0; i < visible.Length; i++) Hits[visible[i]] = contacts[i];
                 }
@@ -209,11 +232,11 @@ partial class Studio
         }
         internal void Apply()
         {
-            if (!Ready || stopped || ui.busy || drag) return;
+            if (!Ready || stopped || ui.busy || drag || picker!=null) return;
             int[] ids = Selection();
             int[] options = original.Base == null ? [profile, plane.SelectedIndex] : [profile];
             ui.Record(Mode == "Extrude" ? Mode : "Extrude" + Mode, [height.Text, offset.Text], options, ids, ids,
-                original with { Height = Math.Abs(distance), Profile = profile });
+                original with { Height = Math.Abs(distance), Profile = profile }, regions==null ? null : selectedRegions);
         }
     }
 }

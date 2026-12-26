@@ -68,9 +68,18 @@ partial class MetalWindow
     }
     void TrayFields(MetalSpec m)
     {
+        Heading(T("БОРД 1–179° · Влачи в 3D", "RETURN 1–179° · Drag in 3D"));
+        var rowLip = Row(options);
+        lipDirection = Choice([T("Навътре","Inward"),T("Навън","Outward")],lipDirection?.SelectedIndex ?? 0,rowLip);
+        var angleRow=Row(options);
+        angleRow.Children.Add(new TextBlock { Text=T("Нов ъгъл при влачене","New drag angle"),VerticalAlignment=VerticalAlignment.Center });
+        dragAngle=Field(dragAngle?.Text ?? "90",angleRow,60);
+        angleRow.Children.Add(new TextBlock { Text="°",VerticalAlignment=VerticalAlignment.Center });
+        Tool(rowLip,T("Покажи 3D","Show 3D"),()=>Run("view",false),true);
+        Note(options,T("Оранжево за борд, зелено за следваща сгъвка. Влачи към предната сгъвка. Знакът + или − задава посоката, 0 премахва сгъвката.", "Orange for return, green for next fold. Drag toward the previous bend. Use + or − for direction, 0 to remove."));
         Heading(T("Дъно · дължина X, mm", "Base · length X, mm"));
         fields["base"] = Input(Exact(m.Runs[0]), options);
-        Heading(T("Стена        Права, mm       Ъгъл °", "Flange       Length, mm       Bend °"));
+        Heading(T("Стена       Права      Ъгъл °", "Wall          Run          Angle °"));
         var labels = new[] { T("Лява", "Left"), T("Дясна", "Right"), T("Предна", "Front"), T("Задна", "Rear") };
         for (int i = 0; i < 4; i++)
         {
@@ -78,8 +87,17 @@ partial class MetalWindow
             var row = Row(options);
             var b = Tool(row, labels[i], () => fields["a" + id].Text = Exact(-Parse(fields["a" + id])));
             b.Width = 71; b.Padding = new Thickness(1, 5, 1, 5); b.ToolTip = T("Обърни посоката", "Reverse bend");
-            fields["f" + i] = Input(Exact(m.Flanges[i][0]), row, 78);
-            fields["a" + i] = Input(Exact(m.Flanges[i][1]), row, 73);
+            fields["f" + i] = Input(Exact(m.Flanges[i][0]), row, 55);
+            fields["a" + i] = Input(Exact(m.Flanges[i][1]), row, 44);
+            for (int j=0;j<=m.ExtraLips[i].Length;j++)
+            {
+                var line=Row(options);
+                line.Children.Add(new TextBlock { Text=T("Борд ","Lip ")+(j+1), Width=67, VerticalAlignment=VerticalAlignment.Center, Margin=new Thickness(4,0,0,0) });
+                fields[j==0 ? "lip"+i : $"extra{i}_{j}"]=Input(Exact(j==0 ? m.Lips[i] : m.ExtraLips[i][j-1]),line,55);
+                line.Children.Add(new TextBlock { Text=" mm ", VerticalAlignment=VerticalAlignment.Center });
+                fields[$"angle{i}_{j}"]=Input(Exact(m.LipAngles[i][j]),line,52);
+                line.Children.Add(new TextBlock { Text="°", VerticalAlignment=VerticalAlignment.Center });
+            }
         }
         Note(options, T("Дължина 0 премахва стената. Натиснете името за обратна посока. В разгъвката влачете сините дръжки.", "Set length to 0 to omit a wall. Click the side name to reverse it. Drag blue handles in flat view."));
     }
@@ -119,7 +137,7 @@ partial class MetalWindow
         status.Text = kind.SelectedItem + "   ·   " + T("Ляв клик за поставяне   /   Десен за изтриване   /   Esc за край", "Click to place   /   Right click to remove   /   Esc to finish");
     }
     readonly System.Windows.Shapes.Path guide = new() { Stroke = Paint("#006AA3"), Fill = Paint("#425FBBEF"), StrokeThickness = 1.6, IsHitTestVisible = false };
-    void EndPlacement() { placing = false; host.Cursor = null; guide.Data = null; }
+    void EndPlacement() { StopBend(); placing = false; host.Cursor = null; guide.Data = null; }
     MetalSpec Placement(Point pt)
     {
         int id = kind.SelectedIndex;

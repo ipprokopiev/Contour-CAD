@@ -1,8 +1,8 @@
 # Contour CAD
 
-**Windows x64 · Български / English · 0.9.7**
+**Windows x64 · Български / English · 0.9.13**
 
-[Инсталатор за Windows x64 / Windows setup](https://github.com/ipprokopiev/Contour-CAD/releases/download/v0.9.7/Contour-CAD-0.9.7-Setup-x64.exe) · [Всички пакети / Releases](https://github.com/ipprokopiev/Contour-CAD/releases/latest) · [Ръководство](Readme-BG.txt) · [Build and tests](Build.txt) · [Components](Components.txt)
+[Инсталатор за Windows x64 / Windows setup](https://github.com/ipprokopiev/Contour-CAD/releases/download/v0.9.13/Contour-CAD-0.9.13-Setup-x64.exe) · [Всички пакети / Releases](https://github.com/ipprokopiev/Contour-CAD/releases/latest) · [Ръководство](Readme-BG.txt) · [Build and tests](Build.txt) · [Components](Components.txt)
 
 Contour CAD е настолно приложение за параметрично 3D моделиране, технически чертежи, сглобки и подготовка за 3D печат. Проектите се съхраняват локално.
 
@@ -48,7 +48,7 @@ Select a closed sketch profile and press **E**. Drag an axis in the lower left t
 
 ## Първи стъпки
 
-1. Изтеглете **Contour-CAD-0.9.7-Setup-x64.exe** и изберете език. Инсталаторът включва .NET, Python и Open CASCADE. Инсталира за текущия потребител и добавя пряк път в меню „Старт“.
+1. Изтеглете **Contour-CAD-0.9.13-Setup-x64.exe** и изберете език. Инсталаторът включва .NET, Python и Open CASCADE. Инсталира за текущия потребител и добавя пряк път в меню „Старт“.
 2. Отворете Contour CAD от „Старт“. Изберете пример или въведете име за нов проект. Запазвайте проектите си в собствена папка извън програмата.
 3. Автоматичното обновяване е включено по подразбиране. Можете да го изключите при инсталация или от **Обновления**. Програмата проверява GitHub при стартиране. Ако има нова версия, тя се изтегля във фонов режим и се инсталира при нормално затваряне на последния прозорец. Изчакайте инсталаторът да приключи преди ново стартиране.
 4. Ако ползвате предишен ZIP, стартирайте инсталатора веднъж, за да преминете към автоматично обновяване. Преносимият ZIP остава с ръчна проверка и изисква .NET Desktop Runtime 10 x64.

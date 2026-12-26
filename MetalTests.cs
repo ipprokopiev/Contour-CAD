@@ -16,6 +16,15 @@ static partial class Tests
         var table = Build(part with { Table = [[90, 5]] }); Check(table.Length == 180);
         Check(Math.Abs(table.Bodies.Single().Bounds[5] - sheet.Bodies.Single().Bounds[5]) < 1e-4);
         var plain = Build(MetalSpec.Blank); Check(plain.Bends.Length == 0 && Math.Abs(plain.Flat.Volume - 18000) < .001);
+        foreach (var axis in new[]{"X","Y","Z"})
+        {
+            var placed = MetalWindow.PlaceBend(MetalSpec.Blank with { Holes=[[77,50,8]] },plain,-1,axis,30,90);
+            var bent = Build(placed);
+            Check(Math.Abs(bent.Length-90)<1e-6 && Math.Abs(bent.Bends[0][0]-30)<1e-6);
+            Check(Math.Abs(bent.Bodies[0].Bounds[axis=="X"?3:axis=="Y"?4:5]-(axis=="X"?90:100))<.001);
+            var moved = Build(MetalWindow.PlaceBend(placed,bent,0,axis,40,-45));
+            Check(Math.Abs(moved.Flat.Volume-bent.Flat.Volume)<.001 && moved.Bends[0][3]==-45);
+        }
         Check(Build(MetalSpec.Hem).Bends[0][3] == 180);
         Reject(() => Build(part with { K = 1.1 }));
         Reject(() => Build(part with { Holes = [[10, 20, 6], [12, 21, 6]] }));
@@ -55,6 +64,11 @@ static partial class Tests
             Check(ui.design.Steps[0].Metal.Runs.SequenceEqual(spec.Runs));
             var dlg = new MetalWindow(ui, frame, 0); var m = dlg.ReadSpec();
             Check(m.Holes.Length == spec.Holes.Length && m.Angles.SequenceEqual(spec.Angles) && m.Cross == spec.Cross);
+            if(name=="MultiReturn")
+            {
+                Check(m.ExtraLips[2].SequenceEqual(new double[]{-13,5}) && m.LipAngles[2].SequenceEqual(new double[]{75,60,45}));
+                Check(System.Text.Json.JsonSerializer.Serialize(m)==System.Text.Json.JsonSerializer.Serialize(dlg.Spec));
+            }
             dlg.ShowResult(preview, false); Render(dlg, name + ".png");
             File.WriteAllBytes(name + ".csv", dlg.Csv());
             if (!frame)
@@ -131,7 +145,53 @@ static partial class Tests
         ui.History(true); Check(ui.design.Steps[0].Metal.X == 1200);
         var defaultSheet = new MetalWindow(ui, false);
         Check(defaultSheet.ReadSpec().Holes.Length == 0);
-        Check(Build(defaultSheet.ReadSpec()).Bends.Length == 2);
+        Check(Build(defaultSheet.ReadSpec()).Bends.Length == 0);
+        var first = MetalWindow.PlaceBend(MetalSpec.Blank,plain,-1,"X",25,90);
+        var second = MetalWindow.PlaceBend(first,Build(first),-1,"X",75,-60);
+        var pair = Build(second);
+        Check(pair.Bends.Length == 2 && Math.Abs(pair.Bends[1][0]-75)<.001);
+        Reject(()=>MetalWindow.PlaceBend(second,pair,0,"Y",30,90));
+        Reject(()=>MetalWindow.PlaceBend(second,pair,0,"X",74,90));
+        var box = MetalSpec.Blank with { Holes=[[45,50,6]] };
+        foreach (var (axis,pos) in new[]{("Y",15),("X",15),("X",85),("Y",75)})
+        {
+            box = MetalWindow.PlaceBend(box,Build(box),-1,axis,pos,90);
+            var view=Build(box);
+            Check(Math.Abs(view.Length-90)<1e-6 && Math.Abs(view.Outline.Max(p=>p[1])-100)<1e-6);
+            Check(view.Bodies.Length==1 && box.Holes[0][0]==45);
+        }
+        var developed=Build(box);
+        Check(box.IsTray && developed.Bends.Length==4 && developed.Bends.Count(b=>b[5]==1)==2);
+        var shifted=MetalWindow.PlaceBend(box,developed,0,"X",20,60);
+        var changedBox=Build(shifted);
+        Check(Math.Abs(changedBox.Bends[0][0]-20)<1e-6 && changedBox.Bends[0][3]==60);
+        Check(Math.Abs(changedBox.Bends[3][0]-15)<1e-6 && Math.Abs(changedBox.Bends[2][0]-85)<1e-6);
+        Reject(()=>MetalWindow.PlaceBend(box,developed,-1,"X",20,90));
+        Reject(()=>Build(MetalWindow.PlaceBend(box,developed,0,"X",50,90)));
+        Example("DragBox",box,developed,false);
+        var rim = MetalSpec.Tray with { Lips=[8,8,8,8] };
+        var rimView=Build(rim);
+        Check(rimView.Bends.Length==8 && rimView.WallHandles.Length==8);
+        Check(Math.Abs(rimView.Length-pan.Length)<.001 && rimView.Flat.Volume<pan.Flat.Volume);
+        Check(rimView.Bodies.Single().Bounds[5]<pan.Bodies.Single().Bounds[5]);
+        var outView=Build(rim with { Lips=[-8,0,0,0] });
+        Check(outView.Bends.Length==5 && outView.Bends[4][3]==-90 && outView.Bodies[0].Bounds[0]<pan.Bodies[0].Bounds[0]);
+        Reject(()=>Build(rim with { Lips=[30,0,0,0] }));
+        Example("ReturnBox",rim,rimView,false);
+        var tall=MetalSpec.Tray with { Flanges=[[55,90],[55,90],[55,90],[55,90]] };
+        var firstLip=MetalWindow.SetReturn(tall,2,0,29,75);
+        var nextLip=MetalWindow.SetReturn(firstLip,2,1,-13,60);
+        var multi=MetalWindow.SetReturn(nextLip,2,2,5,45);
+        var formedLip=Build(multi);
+        Check(formedLip.Bends.Length==7 && formedLip.WallHandles.Length==7);
+        Check(formedLip.Bends.Skip(4).Select(b=>b[3]).SequenceEqual(new double[]{75,-60,45}));
+        Check(Math.Abs(formedLip.Flat.Volume-Build(tall).Flat.Volume)<.001);
+        Check(Build(MetalWindow.SetReturn(multi,2,1,0,60)).Bends.Length==5);
+        Reject(()=>Build(MetalWindow.SetReturn(tall,0,0,10,180)));
+        Reject(()=>Build(MetalWindow.SetReturn(firstLip,2,1,28,90)));
+        Example("MultiReturn",multi,formedLip,false);
+        defaultSheet.ShowResult(plain,true);
+        Render(defaultSheet,"Blank-flat.png");
         var old = Project.Read(Path.Combine(AppContext.BaseDirectory, "Examples", "Hinge.contour6"), k);
         Check(old[0].Plan.Parts.Length == 7);
     }

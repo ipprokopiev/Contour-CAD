@@ -45,7 +45,7 @@ partial class PrintWindow
                 var up = Vector3D.CrossProduct(right, cam.LookDirection); up.Normalize();
                 focus += (-d.X * right + d.Y * up) * (cam.Width / Math.Max(1, host.ActualWidth));
             }
-            else { yaw += d.X * .009; pitch = Math.Clamp(pitch + d.Y * .009, -1.57079, 1.57079); }
+            else { yaw += d.X * .009; pitch = pitch + d.Y * .009; }
             Look();
         };
         host.MouseWheel += (_, e) => { displayEdges.Navigate(true); cam.Width = Math.Clamp(cam.Width * Math.Pow(1.13, -e.Delta / 120.0), .01, 1e7); };
@@ -58,7 +58,7 @@ partial class PrintWindow
         double eye = Math.Max(120, 4 * Math.Max(plan.Job.X, Math.Max(plan.Job.Y, plan.Job.Z)));
         cam.NearPlaneDistance = eye * .01; cam.FarPlaneDistance = eye * 5;
         cam.Position = focus + v * eye; cam.LookDirection = -v;
-        app.NavCube(v, cube, yaw, View);
+        app.NavCube(v, cube, yaw, pitch, cam, View, (a,b) => { yaw = a; pitch = b; Look(); });
     }
     void Fit(bool one)
     {

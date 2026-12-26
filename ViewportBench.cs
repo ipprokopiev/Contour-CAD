@@ -28,6 +28,16 @@ partial class Studio
             total += subset.TriangleIndices.Count;
         }
         check(total == body.Indices.Length);
+        var controller = (CubeState)cube.Tag;
+        View(0,0);
+        var width = camera.Width;
+        foreach (var delta in new Vector[]{ new(0,75),new(0,150),new(0,225),new(0,300),new(300,0) })
+        {
+            controller.Drag(0,0,delta);
+            check(Math.Abs(Vector3D.DotProduct(camera.LookDirection,camera.UpDirection)) < 1e-8 && camera.UpDirection.Length > .999);
+            check(camera.Width == width && Math.Abs(camera.UpDirection.Z-Math.Cos(delta.Y*Math.Tau/300))<1e-8);
+        }
+        check((camera.LookDirection + new Vector3D(1,0,0)).Length < 1e-8);
         var cubeHome = cube.Children[^1];
         var label = dimensionLabels[0];
         check(sceneEdges.Heavy);

@@ -83,7 +83,69 @@ def result(s):
     BRepBndLib.AddOptimal_s(s,bounds,False,False)
     return dict(Data=base64.b64encode(buf.getvalue()).decode(),Volume=volume(s),XYZ=xyz,Indices=indices,Edges=lines,Faces=faces,Bounds=bounds.CornerMin().Coord()+bounds.CornerMax().Coord())
 
+def regions(q):
+    from OCP.BOPAlgo import BOPAlgo_Builder
+    from OCP.gp import gp_Circ
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
+    builder=BOPAlgo_Builder()
+    x,y,X,Y=q['bounds']
+    pad=max(X-x,Y-y,1)
+    frame=BRepBuilderAPI_MakePolygon()
+    for a,b in [(x-pad,y-pad),(X+pad,y-pad),(X+pad,Y+pad),(x-pad,Y+pad)]:
+        frame.Add(gp_Pnt(a,b,0))
+    frame.Close()
+    builder.AddArgument(BRepBuilderAPI_MakeFace(frame.Wire()).Face())
+    for line in q['segments']:
+        a,b,c,d=line
+        if d is None:
+            curve=gp_Circ(gp_Ax2(gp_Pnt(a,b,0),gp_Dir(0,0,1)),c)
+            edge=BRepBuilderAPI_MakeEdge(curve)
+        else:edge=BRepBuilderAPI_MakeEdge(gp_Pnt(a,b,0),gp_Pnt(c,d,0))
+        builder.AddArgument(edge.Edge())
+    builder.Perform()
+    require(not builder.HasErrors(),'profile')
+    faces=[]
+    for f in parts(builder.Shape(),TopAbs_FACE):
+        box=Bnd_Box();BRepBndLib.Add_s(f,box)
+        if box.CornerMin().X()>x-pad/2:faces.append(TopoDS.Face(f))
+    return faces
+
+def rings(face):
+    from OCP.TopAbs import TopAbs_WIRE,TopAbs_INTERNAL
+    from OCP.BRepTools import BRepTools_WireExplorer
+    from OCP.GeomAbs import GeomAbs_Line
+    result=[]
+    for w in parts(face,TopAbs_WIRE):
+        if w.Orientation()==TopAbs_INTERNAL:continue
+        walk=BRepTools_WireExplorer(TopoDS.Wire(w),face)
+        pts=[]
+        while walk.More():
+            e=walk.Current();c=BRepAdaptor_Curve(e)
+            a,b=c.FirstParameter(),c.LastParameter()
+            if e.Orientation()==TopAbs_REVERSED:a,b=b,a
+            n=1 if c.GetType()==GeomAbs_Line else max(4,math.ceil(abs(b-a)*24))
+            for i in range(n):pts.append(c.Value(a+(b-a)*i/n).Coord()[:2])
+            walk.Next()
+        if len(pts)>=3:result.append(pts)
+    return result
+
+def region_tool(q):
+    from OCP.gp import gp_Trsf
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+    from OCP.ShapeUpgrade import ShapeUpgrade_UnifySameDomain
+    faces=regions(q)
+    tool=None
+    for i in q['ids']:
+        require(0<=i<len(faces),'profile')
+        part=BRepPrimAPI_MakePrism(faces[i],gp_Vec(0,0,q['height'])).Shape()
+        tool=part if tool is None else BRepAlgoAPI_Fuse(tool,part).Shape()
+    clean=ShapeUpgrade_UnifySameDomain(tool,True,True,False);clean.Build()
+    tr=gp_Trsf()
+    tr.SetValues(*q['matrix'])
+    return BRepBuilderAPI_Transform(clean.Shape(),tr,True).Shape()
+
 def build(q):
+    if q['op']=='Regions':return dict(Bodies=[],Regions=[rings(f) for f in regions(q)])
     op = q['op']
     if op=='MeshSolid':
         from OCP.BRepBuilderAPI import BRepBuilderAPI_Sewing,BRepBuilderAPI_MakeSolid
@@ -184,6 +246,7 @@ def build(q):
         face=parts(target,TopAbs_FACE)[q['face']]
         s=features.shell(target,face,q['size']) if op=='Shell' else features.thread(target,face,q['pitch'],q['left'])
         require(volume(s)<volume(target)-1e-9,'miss')
+    elif op=='RegionTool':s=region_tool(q)
     elif op=='Extrude':
         normal=q['normal']
         if q['radius']>0:

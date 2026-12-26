@@ -1,4 +1,4 @@
-record Feature(string Op, string[] Args, int[] Options, string[] Inputs, string[] Remove, Sketch Sketch = null, string[] Fixed = null, string Guard = "", bool Suppressed = false, MetalSpec Metal = null);
+record Feature(string Op, string[] Args, int[] Options, string[] Inputs, string[] Remove, Sketch Sketch = null, string[] Fixed = null, string Guard = "", bool Suppressed = false, MetalSpec Metal = null, int[] Regions = null);
 record Variant(string Name, Variable[] Variables);
 record Design(Variable[] Variables, Feature[] Steps, string[] Keys)
 {
@@ -111,7 +111,7 @@ partial class Studio
                     if (s.Base != null || !Enum.IsDefined((Plane)o[1])) throw new InvalidDataException("profile");
                     s = s with { Plane = (Plane)o[1] };
                 }
-                var extrusion = kernel.Extrude(s, o[0], d[0], d[1]);
+                var extrusion = kernel.Extrude(s, o[0], d[0], d[1], f.Regions);
                 return op == "Extrude" ? extrusion : kernel.PullBoolean(op[7..], input, extrusion.Single());
             case "Hole": return kernel.Hole(input[0], (Plane)o[0], d[0], d[1], d[2]);
             case "Fillet": case "Chamfer": return kernel.Modify(op, input[0], o, d[0]);
@@ -150,12 +150,12 @@ partial class Studio
             default: throw new InvalidDataException(op);
         }
     }
-    internal void Record(string op, string[] args, int[] options, int[] input, int[] remove, Sketch source = null)
+    internal void Record(string op, string[] args, int[] options, int[] input, int[] remove, Sketch source = null, int[] regions = null)
     {
         var plan = design;
         string Key(int i) => plan.Keys[i];
         var guard = op is "Shell" or "Thread" or "Fillet" or "Chamfer" ? Signature(bodies[input[0]]) : "";
-        var f = new Feature(op, args, options, input.Select(Key).ToArray(), remove.Select(Key).ToArray(), source, Guard: guard);
+        var f = new Feature(op, args, options, input.Select(Key).ToArray(), remove.Select(Key).ToArray(), source, Guard: guard, Regions: regions);
         var candidate = plan with { Steps = [.. plan.Steps, f] };
         int start = plan.Steps.Length;
         if (source?.Base?.Owner is string owner && !plan.Keys.Contains(owner)) start = 0;

@@ -45,6 +45,22 @@ static partial class Tests
                 if (ui.testFailure != null) throw ui.testFailure;
                 Check(ui.model && ui.pull == null);
             }
+            var sketch=Rect(0,0,92,58).Add(new(ShapeType.Rectangle,new(0,38),new(20,58)))
+                .Add(new(ShapeType.Line,new(20,0),new(20,58))).Add(new(ShapeType.Circle,new(20,38),new(25,38)));
+            var regions=k.Regions(sketch).Regions;
+            Check(regions.Length==6);
+            var small=Enumerable.Range(0,6).Where(i=>regions[i][0].All(p=>Math.Abs(p[0]-20)<=5.001 && Math.Abs(p[1]-38)<=5.001)).ToArray();
+            Check(small.Length==3);
+            Check(Math.Abs(k.Regions(sketch,small,-4,2).Bodies.Single().Volume-100*Math.PI)<.001);
+            var islands=Rect(0,0,10,10).Add(new(ShapeType.Circle,new(20,20),new(22,20)));
+            Show(islands);ui.pull.SelectRegions([0,1]);Wait();Check(ui.pull.Result.Length==2);Apply();
+            Check(ui.bodies.Length==2);
+            Show(sketch);Render(ui,"PickRegions.png");
+            ui.pull.SelectRegions(Enumerable.Range(0,6).Except(small).ToArray());Wait();
+            Check(Math.Abs(ui.pull.Result.Single().Volume-(92*58-25*Math.PI)*25)<.001);
+            Render(ui,"SelectedRegions.png");Apply();
+            Project.Save("Regions.contour9",ui.Frames());
+            Check(Project.Read("Regions.contour9",k).Last().Plan.Steps.Last().Regions.Length==3);
             Show(boss, slab, upper); Wait();
             Project.Save("PullPlates.contour9", ui.Frames());
             var plates = Project.Read("PullPlates.contour9", k);

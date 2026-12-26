@@ -29,7 +29,7 @@ partial class CamWindow
                 var up = Vector3D.CrossProduct(right, cam.LookDirection); up.Normalize();
                 focus += (-d.X * right + d.Y * up) * (cam.Width / Math.Max(1, host.ActualWidth));
             }
-            else { yaw += d.X * .009; pitch = Math.Clamp(pitch + d.Y * .009, -1.57079, 1.57079); }
+            else { yaw += d.X * .009; pitch = pitch + d.Y * .009; }
             Look();
         };
         host.MouseWheel += (_, e) => { if (!code.IsVisible) cam.Width = Math.Clamp(cam.Width * Math.Pow(1.13, -e.Delta / 120.0), .01, 1e7); };
@@ -71,7 +71,7 @@ partial class CamWindow
     {
         var v = new Vector3D(Math.Cos(yaw) * Math.Cos(pitch), Math.Sin(yaw) * Math.Cos(pitch), Math.Sin(pitch));
         cam.Position = focus + eye * v; cam.LookDirection = -v;
-        app.NavCube(v, cube, yaw, View);
+        app.NavCube(v, cube, yaw, pitch, cam, View, (a,b) => { yaw = a; pitch = b; Look(); });
     }
     void FitCam()
     {

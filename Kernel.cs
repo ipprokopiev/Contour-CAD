@@ -31,7 +31,7 @@ record Body(string Data, double Volume, double[] XYZ, int[] Indices, double[][] 
     }
 }
 record Clash(int A, int B, double Volume, double Gap, int Step);
-record Result(Body[] Bodies, string File, string Error, Clash[] Hits = null, string Pdf = null, string Dxf = null, string Preview = null, string Scale = null, Body Flat = null, double[][] Outline = null, double[][] Bends = null, double Length = 0, StockCut[] Cuts = null, double[] Free = null);
+record Result(Body[] Bodies, string File, string Error, Clash[] Hits = null, string Pdf = null, string Dxf = null, string Preview = null, string Scale = null, Body Flat = null, double[][] Outline = null, double[][] Bends = null, double Length = 0, StockCut[] Cuts = null, double[] Free = null, double[][] WallHandles = null, double[][][][] Regions = null);
 class Kernel : IDisposable
 {
     Process process;
@@ -78,9 +78,34 @@ class Kernel : IDisposable
         catch (InvalidDataException) { throw; }
         catch { Dispose(); throw; }
     }
-    public Body[] Extrude(Sketch sketch, int index, double distance, double offset)
+    public Result Regions(Sketch sketch,int[] ids=null,double distance=1,double offset=0)
+    {
+        List<double?[]> segments=[];
+        var box=Rect.Empty;
+        foreach(var e in sketch.Items)
+        {
+            box.Union(e.Bounds);
+            if(e.Type==ShapeType.Circle) segments.Add([e.A.X,e.A.Y,e.Radius,null]);
+            else if(e.Type==ShapeType.Line) segments.Add([e.A.X,e.A.Y,e.B.X,e.B.Y]);
+            else
+            {
+                var r=e.Bounds;
+                Point[] p=[r.TopLeft,r.TopRight,r.BottomRight,r.BottomLeft,r.TopLeft];
+                for(int i=0;i<4;i++) segments.Add([p[i].X,p[i].Y,p[i+1].X,p[i+1].Y]);
+            }
+        }
+        var o=sketch.World(new(),offset);
+        var u=sketch.World(new(1,0),offset)-o;
+        var v=sketch.World(new(0,1),offset)-o;
+        var n=sketch.World(new(),offset+1)-o;
+        return Run(new {op=ids==null?"Regions":"RegionTool",segments,ids,height=distance,
+            bounds=new[]{box.Left,box.Top,box.Right,box.Bottom},
+            matrix=new[]{u.X,v.X,n.X,o.X,u.Y,v.Y,n.Y,o.Y,u.Z,v.Z,n.Z,o.Z}});
+    }
+    public Body[] Extrude(Sketch sketch, int index, double distance, double offset,int[] regions=null)
     {
         if (index < 0 || index >= sketch.Items.Length || Math.Abs(distance) < .01 || Math.Abs(distance) > 10000 || Math.Abs(offset) > 20000) throw new InvalidDataException("profile");
+        if(regions?.Length>0) return Regions(sketch,regions,distance,offset).Bodies;
         var e = sketch.Items[index];
         var outline = sketch.Outline(index);
         if (outline.Length < 3) throw new InvalidDataException("profile");

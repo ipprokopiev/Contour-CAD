@@ -101,7 +101,7 @@ class AssemblyWindow : Workbench
                 var up = Vector3D.CrossProduct(right, camera.LookDirection); up.Normalize();
                 center += (-d.X * right + d.Y * up) * (camera.Width / Math.Max(1, host.ActualWidth));
             }
-            else { az += d.X * .45; el = Math.Clamp(el + d.Y * .4, -89.999, 89.999); }
+            else { az += d.X * .45; el = el + d.Y * .4; }
             CameraUpdate();
         };
         host.MouseWheel += (_, e) => { displayEdges.Navigate(true); camera.Width = Math.Clamp(camera.Width * Math.Pow(1.15, -e.Delta / 120.0), .01, 1e9); };
@@ -371,6 +371,6 @@ class AssemblyWindow : Workbench
         double a = az * Math.PI / 180, e = el * Math.PI / 180;
         var d = new Vector3D(Math.Cos(a) * Math.Cos(e), Math.Sin(a) * Math.Cos(e), Math.Sin(e));
         camera.LookDirection = -d; camera.Position = center + d * distance; camera.UpDirection = new(0, 0, 1);
-        app.NavCube(d, cube, a, (x, y) => View(x * 180 / Math.PI, y * 180 / Math.PI));
+        app.NavCube(d, cube, a, e, camera, (x, y) => View(x * 180 / Math.PI, y * 180 / Math.PI), (x,y) => { az = x * 180 / Math.PI; el = y * 180 / Math.PI; CameraUpdate(); });
     }
 }

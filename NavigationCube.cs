@@ -11,7 +11,13 @@ partial class Studio
         public readonly TextBlock[] Labels = new TextBlock[3];
         public readonly bool[] Positive = new bool[3];
         public Vector3D Direction;
-        public double Yaw;
+        public double Yaw, Pitch;
+        public Action<double,double> Rotate;
+        public void Drag(double yaw, double pitch, Vector delta)
+        {
+            const double rate = Math.Tau / 300;
+            Rotate(yaw - delta.X * rate, pitch + delta.Y * rate);
+        }
         public bool English, Dark;
         public Action<double, double> Orient;
     }
@@ -38,6 +44,32 @@ partial class Studio
     {
         var state = new CubeState();
         host.Tag = state;
+        Point start = default;
+        int selected = -1;
+        double initialYaw = 0, initialPitch = 0;
+        bool moved = false, positive = false;
+        host.LostMouseCapture += (_,_) => { selected = -1; host.Cursor = null; };
+        host.MouseMove += (_,e) =>
+        {
+            if (selected < 0 || !host.IsMouseCaptured) return;
+            e.Handled = true;
+            if (e.LeftButton != MouseButtonState.Pressed) { host.ReleaseMouseCapture(); return; }
+            var delta = e.GetPosition(host) - start;
+            if (!moved && delta.Length < 4) return;
+            moved = true;
+            host.Cursor = Cursors.SizeAll;
+            state.Drag(initialYaw, initialPitch, delta);
+        };
+        host.MouseLeftButtonUp += (_,e) =>
+        {
+            if (selected < 0) return;
+            e.Handled = true;
+            int axis = selected;
+            host.ReleaseMouseCapture();
+            if (moved) return;
+            if (axis == 2) state.Orient(-Math.PI / 2, positive ? 1.57079 : -1.57079);
+            else state.Orient(axis == 0 ? (positive ? 0 : Math.PI) : (positive ? Math.PI / 2 : -Math.PI / 2), 0);
+        };
         for (int i = 0; i < 3; i++)
         {
             int axis = i;
@@ -47,10 +79,11 @@ partial class Studio
             poly.MouseLeave += (_, _) => poly.Fill = fill;
             poly.MouseLeftButtonDown += (_, e) =>
             {
-                bool pos = state.Positive[axis];
                 e.Handled = true;
-                if (axis == 2) state.Orient(-Math.PI / 2, pos ? 1.57079 : -1.57079);
-                else state.Orient(axis == 0 ? (pos ? 0 : Math.PI) : (pos ? Math.PI / 2 : -Math.PI / 2), 0);
+                start = e.GetPosition(host);
+                initialYaw = state.Yaw; initialPitch = state.Pitch;
+                positive = state.Positive[axis]; moved = false;
+                if (host.CaptureMouse()) selected = axis;
             };
             host.Children.Add(poly);
             host.Children.Add(state.Labels[i] = new TextBlock { FontSize = 8, FontWeight = FontWeights.Bold, IsHitTestVisible = false, Width = 44, TextAlignment = TextAlignment.Center, Foreground = B("#263D55") });
@@ -59,12 +92,17 @@ partial class Studio
         home.Padding = new Thickness(6, 1, 6, 1); Canvas.SetLeft(home, 34); Canvas.SetTop(home, 110);
         return state;
     }
-    internal void NavCube(Vector3D v, Canvas cube, double yaw, Action<double, double> View)
+    static Vector3D CameraUp(Vector3D v, double yaw) => Vector3D.CrossProduct(v,new Vector3D(-Math.Sin(yaw),Math.Cos(yaw),0));
+    internal void NavCube(Vector3D v, Canvas cube, double yaw, double pitch, OrthographicCamera camera, Action<double, double> View, Action<double,double> rotate)
     {
         var state = cube.Tag as CubeState ?? CreateCube(cube);
         state.Orient = View;
+        state.Rotate = rotate;
+        state.Pitch = pitch;
+        camera.UpDirection = CameraUp(v,yaw);
         if (state.Direction == v && state.Yaw == yaw && state.English == en && state.Dark == dark) return;
         state.Direction = v; state.Yaw = yaw; state.English = en; state.Dark = dark;
+        foreach (var face in state.Faces) face.ToolTip = L("Влачи за 360° · Щракни за изглед", "Drag to orbit 360° · Click for view");
         var home = state.Home; home.Background = Soft; home.Foreground = Ink;
         var right = new Vector3D(-Math.Sin(yaw), Math.Cos(yaw), 0);
         var up = Vector3D.CrossProduct(v, right);

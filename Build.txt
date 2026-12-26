@@ -1,7 +1,7 @@
-Contour CAD 0.9.7 | local build
+Contour CAD 0.9.13 | local build
 Use Windows x64, .NET SDK 10 and the .NET Desktop Runtime 10. Run from this directory
 dotnet publish Contour.csproj -c Release -o publish --self-contained false
-Copy the runtime folder from the extracted Contour-CAD-0.9.7-win-x64.zip into publish. Examples are copied at build time. The project automatically copies kernel.py, features.py, assembly.py, drawing.py and metal.py.
+Copy the runtime folder from the extracted Contour-CAD-0.9.13-win-x64.zip into publish. Examples are copied at build time. The project automatically copies kernel.py, features.py, assembly.py, drawing.py and metal.py.
 An alternative is the embeddable distribution of CPython 3.12.10 for Windows x64 with these wheels installed into the runtime directory
 cadquery-ocp-novtk==8.0.1.1.0 cadquery-ocp-proxy==8.0.1.1.0 reportlab==4.4.9 pillow==13.0.0 charset-normalizer==3.5.2
 The drawing module reads the standard Windows Arial font. Read Components.txt in the Windows distribution.

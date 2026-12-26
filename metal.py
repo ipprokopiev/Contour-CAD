@@ -130,6 +130,11 @@ def sheet(m,result,preview):
         def panel(px,py,z,x=x,a=a,u=u):
             return xyz(a+u*(px-x)+1j*u*(z-t/2),py)
         panels.append((x+left,0,x+s-right,w,panel))
+    if m.get('BendAxis')=='X':
+        outline=[(w-y,x) for x,y in outline]
+        bends=[[x,w-hi,w-lo,a,b,1] for x,lo,hi,a,b in bends]
+        panels=[(w-y1,x0,w-y0,x1,lambda x,y,z,p=p:p(y,w-x,z))
+                for x0,y0,x1,y1,p in panels]
     return finish_sheet(m,result,preview,folded,outline,bends,panels)
 
 def slot_entities(x,y,w,h):
@@ -183,6 +188,14 @@ def finish_sheet(m,result,preview,folded,outline,bends,panels):
             seen.append((x,y,w,h,r))
             folded=boolean(folded,cutter(x,y,w,h,r,panel,t))
             if preview:flat=boolean(flat,cutter(x,y,w,h,r,lambda u,v,z:(u,v,z),t))
+    axis=m.get('BendAxis','Y')
+    if axis in ('X','Z') and not m.get('Flanges'):
+        from OCP.gp import gp_Trsf,gp_Ax1
+        from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+        tr=gp_Trsf()
+        tr.SetRotation(gp_Ax1(gp_Pnt(0,0,0),gp_Dir(0,0,1) if axis=='X' else gp_Dir(1,0,0)),math.pi/2)
+        if axis=='X':tr.SetTranslationPart(gp_Vec(m['Width'],0,0))
+        folded=BRepBuilderAPI_Transform(folded,tr,True).Shape()
     response=dict(Bodies=[result(folded)])
     if preview:
         response.update(Flat=result(flat),Outline=outline,Bends=bends,Length=max(x for x,y in outline),
@@ -200,6 +213,26 @@ def tray(m,result,preview,rates):
         ba=rates.get(abs(angle),math.radians(abs(angle))*(r+k*t)) if length else 0
         spans.append(ba);pads.append(length+ba)
     # Sides are left, right, front, rear. Walk around the base counter-clockwise.
+    lips=m.get('Lips') or [0]*4
+    angles=m.get('LipAngles') or [[90] for _ in range(4)]
+    extra=m.get('ExtraLips') or [[] for _ in range(4)]
+    def allowance(a):return rates.get(a,math.radians(a)*(r+k*t))
+    chains=[]
+    for i,(size,wall) in enumerate(zip(lips,flanges)):
+        chain=[]
+        available=wall[0]
+        for j,value in enumerate([size]+extra[i]):
+            angle=angles[i][j]
+            check(1<=angle<=179,'Ъгъл на борда 1° … 179° / Return angle 1° … 179°')
+            if not value and not j and not extra[i]:break
+            bend=allowance(angle)
+            check(.1<=abs(value)<=available-bend-.1+1e-8,'Недостатъчна дължина за сгъвка / Not enough length for bend')
+            chain.append((value,angle,bend))
+            available=abs(value)
+        chains.append(chain)
+    for i,depth in [(0,L),(2,W)]:
+        check(sum(max(0,a) for a in lips[i:i+2])<depth,'Бордовете се застъпват / Returns overlap')
+    returns=[]; handles=[]
     left,front=pads[0],pads[2]
     base=[(left,front),(left+L,front),(left+L,front+W),(left,front+W)]
     folded=prism([(x,y,-t/2) for x,y in base],(0,0,t))
@@ -218,7 +251,21 @@ def tray(m,result,preview,rates):
         if length==0:return
         ba=spans[idx]; reach=pads[idx]
         if g:outline.append(xy(0,g))
-        outline.extend([xy(reach,g),xy(reach,width-g)])
+        lip=lips[idx]
+        # Cut back the two side returns where they meet front/rear returns.
+        low=high=g
+        if lip:
+            length-=chains[idx][0][2]+abs(lip)
+            if idx<2 and lip>0:
+                for j in (2,3):
+                    if lips[j]>0:
+                        gap=max(g,lips[j]+t*.5)
+                        if (idx==1)==(j==2):low=gap
+                        else:high=gap
+            check(width-low-high>.1,'Недостатъчна ширина на борда / Return too narrow')
+        if low>g:outline.extend([xy(ba+length,g),xy(ba+length,low)])
+        outline.extend([xy(reach,low),xy(reach,width-high)])
+        if high>g:outline.extend([xy(ba+length,width-high),xy(ba+length,width-g)])
         if g:outline.append(xy(0,width-g))
         A,B=xy(ba/2,g),xy(ba/2,width-g)
         hor=int(bool(u));lo,hi=sorted([A[1-hor],B[1-hor]])
@@ -236,14 +283,69 @@ def tray(m,result,preview,rates):
         line(tip(-q),arc(turn,-q)); curve(turn,0,-q); line(arc(0,-q),arc(0,q))
         wall=BRepPrimAPI_MakePrism(BRepBuilderAPI_MakeFace(wire.Wire()).Face(),gp_Vec(u*(width-2*g),v*(width-2*g),0)).Shape()
         folded=boolean(folded,wall,True)
-        a,b=xy(ba,g),xy(reach,width-g)
+        a,b=xy(ba,g),xy(ba+length,width-g)
         def map_panel(px,py,z):
             s=(px-x)*u+(py-y)*v;d=(px-x)*v-(py-y)*u-ba
             off=z-t/2
             return world((rho+off)*sn+d*cs,s,sign*(rho-(rho+off)*cs+d*sn))
         panels.append((min(a[0],b[0]),min(a[1],b[1]),max(a[0],b[0]),max(a[1],b[1]),map_panel))
+        # Local tangent and normal at the end of the first straight wall.
+        def local(along,normal,s):
+            return world(rho*sn+(length+along)*cs-normal*sn,s,
+                         sign*(rho*(1-cs)+(length+along)*sn+normal*cs))
+        chain=chains[idx]
+        def grip(level,pt,axis):
+            s=low+(width-low-high)*(.5 if not chain else .28+.44*level/len(chain))
+            def point(z):return local(z.real,z.imag,s)
+            handles.append([idx,*point(pt),*point(pt-axis),level])
+        grip(0,0j,1+0j)
+        def segment(level,origin,axis,start):
+            nonlocal folded,wire
+            value,degrees,bend=chain[level]
+            direction=1 if value>0 else -1
+            theta=math.radians(degrees)
+            def rotate(a):return complex(math.cos(a),direction*math.sin(a))
+            tangent=axis*rotate(theta)
+            straight=abs(value)
+            if level+1<len(chain):
+                nxt=chain[level+1]
+                straight-=abs(nxt[0])+nxt[2]
+            center=origin+axis*1j*direction*rho
+            root=center-tangent*1j*direction*rho
+            tip=root+tangent*straight
+            def point(z,s):return local(z.real,z.imag,s)
+            def corner(a,off):
+                return gp_Pnt(*point(center-axis*rotate(a)*1j*(direction*rho+off),low))
+            def end(off):return gp_Pnt(*point(tip-tangent*1j*off,low))
+            wire=BRepBuilderAPI_MakeWire()
+            def rounded(a,b,off):
+                wire.Add(BRepBuilderAPI_MakeEdge(GC_MakeArcOfCircle(corner(a,off),corner((a+b)/2,off),corner(b,off)).Value()).Edge())
+            rounded(0,theta,q);line(corner(theta,q),end(q));line(end(q),end(-q))
+            line(end(-q),corner(theta,-q));rounded(theta,0,-q);line(corner(0,-q),corner(0,q))
+            rim=BRepPrimAPI_MakePrism(BRepBuilderAPI_MakeFace(wire.Wire()).Face(),gp_Vec(u*(width-low-high),v*(width-low-high),0)).Shape()
+            from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
+            common=BRepAlgoAPI_Common(folded,rim)
+            solids=ShapeMap()
+            TopExp.MapShapes_s(common.Shape(),TopAbs_SOLID,solids)
+            check(not solids.Extent(),'Бордът пресича детайла / Return intersects part')
+            folded=boolean(folded,rim,True)
+            A,B=xy(start+bend/2,low),xy(start+bend/2,width-high)
+            lo,hi=sorted([A[1-hor],B[1-hor]])
+            returns.append([A[hor],lo,hi,sign*direction*degrees,bend,hor])
+            a,b=xy(start+bend,low),xy(start+bend+straight,width-high)
+            def map_return(px,py,z):
+                s=(px-x)*u+(py-y)*v
+                d=(px-x)*v-(py-y)*u-start-bend
+                return point(root+tangent*complex(d,t/2-z),s)
+            panels.append((min(a[0],b[0]),min(a[1],b[1]),max(a[0],b[0]),max(a[1],b[1]),map_return))
+            grip(level+1,tip,tangent)
+            return tip,tangent,start+bend+straight
+        path=(0j,1+0j,ba+length)
+        for level in range(len(chain)):path=segment(level,*path)
     for n,idx in enumerate([2,1,3,0]):side(n,idx)
-    return finish_sheet(m,result,preview,folded,outline,bends,panels)
+    response=finish_sheet(m,result,preview,folded,outline,bends+returns,panels)
+    if preview:response['WallHandles']=handles
+    return response
 
 def frame(m,result,preview):
     X,Y,H,a,t,stock,kerf,weld=(m[key] for key in ['X','Y','Height','Size','T','Stock','Kerf','Weld'])
