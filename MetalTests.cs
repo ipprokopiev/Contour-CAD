@@ -68,6 +68,54 @@ static partial class Tests
             Check(k.Import(name + ".step").Length == preview.Bodies.Length);
             Render(ui, name + "-design.png");
         }
+        var tray = MetalSpec.Tray;
+        var pan = Build(tray);
+        double ba = Math.PI * 1.4;
+        Check(pan.Bends.Length == 4 && pan.Bends.Count(a => a[5] == 1) == 2);
+        Check(Math.Abs(pan.Length - (160 + 2 * (25 + ba))) < 1e-6);
+        Check(Math.Abs(pan.Flat.Volume - 2 * (16000 + 512 * (25 + ba))) < 1e-4);
+        Check(Math.Abs(pan.Bodies[0].Volume - 2 * (16000 + 512 * (25 + Math.PI * 1.5))) < 1e-4);
+        var mixed = Build(tray with { Flanges = [[23, 60], [0, 90], [15, -45], [12, 90]], Table = [[90, 5]] });
+        Check(mixed.Bends.Length == 3 && mixed.Bends[0][3] == -45 && mixed.Bends[1][4] == 5);
+        var enclosure = MetalSpec.Enclosure;
+        var model = Build(enclosure);
+        double removed = 2 * (Math.PI * (4 * 9 + 4 * 12.25) + 7 * (4 * 39 + 4 * Math.PI) + 2 * (52 * 8 + 16 * Math.PI) + 28 * 32);
+        Check(Math.Abs(pan.Flat.Volume - model.Flat.Volume - removed) < 1e-4);
+        Check(Math.Abs(pan.Bodies[0].Volume - model.Bodies[0].Volume - removed) < 1e-4);
+        string dxf = System.Text.Encoding.ASCII.GetString(Convert.FromBase64String(model.Dxf));
+        Check(dxf.Split("\r\nARC\r\n").Length == 19 && dxf.Split("\r\nCIRCLE\r\n").Length == 9);
+        Check(dxf.Split("\r\n8\r\nBEND_UP\r\n").Length == 5);
+        var stretch = MetalWindow.ResizeWall(enclosure, 0, 35);
+        Check(stretch.Holes[0][0] == 52 && stretch.Slots[0][0] == 74 && stretch.Windows[0][0] == 161);
+        Check(Math.Abs(Build(stretch).Length - model.Length - 10) < 1e-6);
+        var array = MetalWindow.Pattern(MetalSpec.Blank, 1, new Point(20, 25), 16, 5, 3, 2, 25, 30);
+        Check(array.Slots.Length == 6 && array.Slots[5].SequenceEqual(new double[] { 70, 55, 16, 5 }));
+        Check(Math.Abs(Build(array).Flat.Volume - (18000 - 12 * (55 + 6.25 * Math.PI))) < .001);
+        Reject(() => MetalWindow.Pattern(array, 0, new Point(), 6, 0, 10, 10, 10, 10));
+        Reject(() => Build(array with { Holes = [[20, 25, 3]] }));
+        Reject(() => Build(tray with { Slots = [[30, 80, 20, 6]] }));
+        Reject(() => Build(tray with { Windows = [[10, 10, 4, 4]] }));
+        Reject(() => Build(tray with { Flanges = [[25, 100], [25, 90], [25, 90], [25, 90]] }));
+        var folded = Build(MetalSpec.Bracket with { Holes = [], Slots = [[70, 40, 8, 32]], Windows = [[25, 30, 20, 10]] });
+        Check(folded.Bends.Length == 2 && folded.Bodies.Length == 1);
+        var outer = Sketch.Empty.Add(new(ShapeType.Rectangle, new(-70, -50), new(90, 50)));
+        var drawing = outer.Add(new(ShapeType.Circle, new(0, 0), new(4, 0))).Add(new(ShapeType.Rectangle, new(35, 0), new(65, 20)));
+        var blankFromSketch = MetalWindow.FromSketch(drawing, MetalSpec.Blank);
+        Check(Math.Abs(Build(blankFromSketch).Flat.Volume - 2 * (16000 - 600 - 16 * Math.PI)) < .001);
+        var formed = MetalWindow.FromSketch(drawing, tray);
+        Check(Math.Abs(formed.Holes[0][0] - (95 + ba)) < 1e-6);
+        Check(Math.Abs(Build(formed).Flat.Volume - pan.Flat.Volume + 2 * (600 + 16 * Math.PI)) < .001);
+        Reject(() => MetalWindow.FromSketch(outer.Add(new(ShapeType.Circle, new(89, 0), new(99, 0))), tray));
+        Reject(() => MetalWindow.FromSketch(outer.Add(new(ShapeType.Line, new(0, 0), new(0, 5))), tray));
+        Example("Enclosure", enclosure, model, false);
+        var testPanel = new MetalWindow(ui, false, 0);
+        Check(testPanel.ReadSpec().Flanges.Length == 4 && testPanel.ReadSpec().Slots.Length == 9 && testPanel.ReadSpec().Windows.Length == 1);
+        testPanel.ShowResult(model, true);
+        testPanel.PreviewShape(new Point(420, 185));
+        Render(testPanel, "Enclosure-placement.png");
+        Check(testPanel.Csv().Length > 150);
+        Check(ui.design.Steps[0].Metal.Holes.Length == 8);
+        Check(Math.Abs(ui.Build(ui.design, ui.doc).Bodies.Single().Volume - model.Bodies[0].Volume) < .001);
         Example("Channel", part, sheet, false);
         Example("BracketZ", s, z, false);
         ui.en = ui.dark = true; Example("Bench", part, skid, true);
@@ -88,7 +136,3 @@ static partial class Tests
         Check(old[0].Plan.Parts.Length == 7);
     }
 }
-
-
-
-

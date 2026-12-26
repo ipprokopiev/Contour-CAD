@@ -10,6 +10,20 @@ record MetalSpec
     public double[] Runs { get; init; } = [35, 100, 35];
     public double[] Angles { get; init; } = [90, 90];
     public double[][] Holes { get; init; } = [[17, 20, 10], [17, 80, 10], [161, 20, 10], [161, 80, 10], [89, 50, 24]];
+    // Left, right, front, rear. Each pair is the straight length and signed angle.
+    public double[][] Flanges { get; init; } = [];
+    public double[][] Slots { get; init; } = [];
+    public double[][] Windows { get; init; } = [];
+    public double Density { get; init; } = 7.85;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsTray => Flanges.Length == 4;
+    public static MetalSpec Tray => Blank with { Runs = [160], Width = 100, Relief = 1, Flanges = [[25, 90], [25, 90], [25, 90], [25, 90]] };
+    public static MetalSpec Enclosure => Tray with
+    {
+        Holes = [[42, 42, 6], [177, 42, 6], [42, 117, 6], [177, 117, 6], [12, 51, 7], [12, 106, 7], [206, 51, 7], [206, 106, 7]],
+        Slots = [.. Enumerable.Range(0, 7).Select(i => new double[] { 64 + i * 9, 79, 4, 43 }), [109, 12, 60, 8], [109, 146, 60, 8]],
+        Windows = [[151, 79, 28, 32]]
+    };
     public double[][] Table { get; init; } = [];
     public double X { get; init; } = 1000;
     public double Y { get; init; } = 600;
@@ -97,29 +111,35 @@ partial class MetalWindow : Workbench
         Tool(tools, T("Обнови модела", "Update model"), () => Run("view"));
         Tool(tools, edit < 0 ? T("✓  Създай", "✓  Create") : T("✓  Приложи", "✓  Apply"), () => Run("accept"), true);
         if (edit >= 0) Tool(tools, T("+ Като нова операция", "+ As new feature"), () => Run("add"));
+        if (!frame) InitSheetHistory();
         Tool(tools, T("Отказ", "Cancel"), Close);
-        void Icon(string icon, string caption, Action action)
+        Button IconButton(string icon, string caption, Action action)
         {
-            var btn = Tool(ribbon, caption, action); btn.Background = PanelColor; btn.Foreground = TextColor; btn.Padding = new Thickness(8, 3, 8, 2);
+            var btn = Tool(ribbon, caption, action); btn.Background = PanelColor; btn.Foreground = TextColor; btn.Padding = new Thickness(6, 3, 6, 2);
             var col = new StackPanel(); var image = app.ToolIcon(icon, 26); col.Children.Add(image);
             col.Children.Add(new TextBlock { Text = caption, FontSize = 11.8, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 3, 0, 0) });
-            btn.Content = col;
+            btn.Content = col; return btn;
         }
+        void Icon(string icon, string caption, Action action) => IconButton(icon, caption, action);
         void Divider() => ribbon.Children.Add(new Border { Width = 1, Height = 46, Background = Paint("#9DADBC"), Margin = new Thickness(7, 3, 7, 3) });
         if (!frame)
         {
             Icon("Rectangle", T("Лист", "Blank"), () => Preset(MetalSpec.Blank));
+            IconButton("FaceSketch", T("От скица", "From sketch"), () => Preset(FromSketch(app.doc, ReadSpec()))).IsEnabled = app.doc.Items.Length > 0;
+            Icon("Shell", T("Кутия", "Tray"), () => Preset(MetalSpec.Tray));
+            Icon("Body", T("Корпус", "Enclosure"), () => Preset(MetalSpec.Enclosure));
             Icon("SheetMetal", T("U профил", "Channel"), () => Preset(new()));
             Icon("Chamfer", T("Z планка", "Z bracket"), () => Preset(MetalSpec.Bracket));
             Icon("Fillet", T("Подгъв", "Hem"), () => Preset(MetalSpec.Hem));
             Divider();
-            Icon("Extrude", T("Фланец", "Flange"), () => AddRun("25", "90"));
-            Icon("Revolve", T("Подгъни", "Add hem"), () => AddRun("15", "180"));
-            Icon("Delete", T("Премахни", "Remove"), RemoveRun);
-            Divider();
+            flangeButton = IconButton("Extrude", T("Фланец", "Flange"), () => AddRun("25", "90"));
+            hemButton = IconButton("Revolve", T("Подгъни", "Add hem"), () => AddRun("15", "180"));
+            removeButton = IconButton("Delete", T("Премахни", "Remove"), RemoveRun);
             Icon("SheetMetal", T("Сгъни", "Refold"), () => { Run("view", false); });
             Icon("Sketch", T("Разгъвка", "Flat pattern"), () => { Run("view", true); });
-            Icon("Hole", T("Отвор", "Hole"), () => { Run("holes", true); });
+            Icon("Hole", T("Отвор", "Hole"), () => StartShape(0));
+            Icon("Slot", T("Прорез", "Slot"), () => StartShape(1));
+            Icon("Cut", T("Прозорец", "Window"), () => StartShape(2));
             Icon("Export", "DXF  1:1", () => Run("dxf"));
         }
         else
@@ -138,7 +158,11 @@ partial class MetalWindow : Workbench
         Docked(new ScrollViewer { Content = summary, Width = 215, Background = PanelColor, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, Dock.Left);
         InitScene(); Inputs(Spec); Loaded += (_, _) => Run("view");
     }
-    void Preset(MetalSpec spec) { Inputs(spec); Run("view", false); }
+    void Preset(MetalSpec spec)
+    {
+        EndPlacement();
+        Compute(Request(spec), res => { Remember(spec); Spec = spec; Inputs(spec); ShowResult(res, false); });
+    }
     void Mark() { EndPlacement(); status.Text = T("Променени настройки   ·   Натиснете „Обнови модела“ или Enter.", "Settings changed   ·   Select Update model or press Enter."); }
     StackPanel Row(Panel parent)
     {
@@ -169,14 +193,20 @@ partial class MetalWindow : Workbench
         {
             Pair(T("Дебелина t   /   Радиус R", "Thickness t   /   Inside radius R"), "t", m.T, "r", m.R);
             Pair(T("Ширина   /   K-фактор", "Width   /   K-factor"), "w", m.Width, "k", m.K);
-            Heading(T("Освобождаване от всеки край", "Relief at each edge")); fields["g"] = Input(Exact(m.Relief), options);
-            Heading(T("№     Права, mm       Завой преди нея, °", "No.   Run, mm          Prior bend, °"));
-            options.Children.Add(runs = new());
-            for (int i = 0; i < m.Runs.Length; i++) AddRun(Exact(m.Runs[i]), i == 0 ? "" : Exact(m.Angles[i - 1]));
-            var line = Row(options); line.Margin = new Thickness(0, 6, 0, 0);
-            diameter = Field("8", line, 67); diameter.ToolTip = T("Диаметър, mm", "Diameter, mm");
-            Tool(line, T("Ø  Постави отвор", "Ø  Place hole"), () => { Run("holes", true); });
-            Multi("holes", T("Отвори в разгъвката   X   Y   Ø", "Flat holes   X   Y   Ø"), m.Holes, 92);
+            Pair(T("Отстъп по край / ρ, g/cm³", "Edge relief / ρ, g/cm³"), "g", m.Relief, "density", m.Density);
+            tray = m.IsTray;
+            flangeButton.Visibility = hemButton.Visibility = removeButton.Visibility = tray ? Visibility.Collapsed : Visibility.Visible;
+            if (tray) TrayFields(m);
+            else
+            {
+                Heading(T("№     Права, mm       Завой преди нея, °", "No.   Run, mm          Prior bend, °"));
+                options.Children.Add(runs = new());
+                for (int i = 0; i < m.Runs.Length; i++) AddRun(Exact(m.Runs[i]), i == 0 ? "" : Exact(m.Angles[i - 1]));
+            }
+            ShapeFields();
+            Multi("holes", T("Отвори в разгъвката   X   Y   Ø", "Flat holes   X   Y   Ø"), m.Holes, 72);
+            Multi("slots", T("Прорези   X   Y   Д×Ш (4 числа)", "Slots    X   Y   W   H"), m.Slots, 68);
+            Multi("windows", T("Прозорци   X   Y   Д×Ш (4 числа)", "Windows    X   Y   W   H"), m.Windows, 58);
             Multi("table", T("Таблица   |ъгъл|    добавка, mm", "Table   |angle|    allowance, mm"), m.Table, 55);
             Note(options, T("Правите се мерят между допирателните. За огъване надолу използвайте отрицателен ъгъл. Празна таблица използва K.", "Runs are tangent to tangent. Use a negative bend to fold down. Blank table uses K."));
         }
@@ -226,7 +256,26 @@ partial class MetalWindow : Workbench
             if (rows.Any(r => r.Length != size)) throw new InvalidDataException(T("Стойности на ред, разделени с интервал — ", "Space-separated values per line — ") + size);
             return rows;
         }
-        if (!frame) return new() { T = D("t"), R = D("r"), Width = D("w"), Relief = D("g"), K = D("k"), Runs = bends.Select(x => Read(x.len.Text)).ToArray(), Angles = bends.Skip(1).Select(x => Read(x.angle.Text)).ToArray(), Table = Rows("table", 2), Holes = Rows("holes", 3) };
+        if (!frame)
+        {
+            if (D("density") <= 0 || D("density") > 30) throw new InvalidDataException(T("Проверете плътността.", "Check density."));
+            return new()
+            {
+                T = D("t"),
+                R = D("r"),
+                Width = D("w"),
+                Relief = D("g"),
+                K = D("k"),
+                Density = D("density"),
+                Runs = tray ? [D("base")] : bends.Select(x => Read(x.len.Text)).ToArray(),
+                Angles = tray ? [] : bends.Skip(1).Select(x => Read(x.angle.Text)).ToArray(),
+                Flanges = tray ? Enumerable.Range(0, 4).Select(i => new[] { D("f" + i), D("a" + i) }).ToArray() : [],
+                Table = Rows("table", 2),
+                Holes = Rows("holes", 3),
+                Slots = Rows("slots", 4),
+                Windows = Rows("windows", 4)
+            };
+        }
         var n = D("n"); if (n != (int)n || n < 0 || n > 30) throw new InvalidDataException(T("Брой 0 … 30", "Count 0 … 30"));
         return new() { X = D("x"), Y = D("y"), Height = D("h"), Shelf = D("s"), Size = D("a"), Depth = D("depth"), Profile = profile.SelectedIndex, T = D("t"), Cross = (int)n, Weld = D("b"), Stock = D("stock"), Kerf = D("kerf"), Mitre = miter.IsChecked == true, Axes = Rows("axes", 6) };
     }
@@ -239,7 +288,7 @@ partial class MetalWindow : Workbench
             EndPlacement(); var data = ReadSpec();
             Compute(Request(data), r =>
             {
-                Spec = data; ShowResult(r, nextFlat ?? flat);
+                Remember(data); Spec = data; ShowResult(r, nextFlat ?? flat);
                 if (mode == "holes") BeginPlacement();
                 if (mode is "accept" or "add") { Append = mode == "add"; DialogResult = true; return; }
                 if (mode == "csv") Save("csv", frame ? "Stock" : "Bends", Csv());
@@ -269,11 +318,19 @@ partial class MetalWindow : Workbench
         }
         else
         {
+            if (Spec.IsTray)
+            {
+                output.AppendLine(T("№;X1 mm;Y1 mm;X2 mm;Y2 mm;Ъгъл °;Добавка mm;Дебелина mm;Радиус mm", "No;X1 mm;Y1 mm;X2 mm;Y2 mm;Bend °;Allowance mm;Thickness mm;Radius mm"));
+                for (int i = 0; i < last.Bends.Length; i++)
+                {
+                    var a = last.Bends[i]; double[] ends = Horizontal(a) ? [a[1], a[0], a[2], a[0]] : [a[0], a[1], a[0], a[2]];
+                    output.AppendLine((i + 1) + ";" + string.Join(";", ends.Concat([a[3], a[4], Spec.T, Spec.R]).Select(Num)));
+                }
+                return Encoding.UTF8.GetBytes(output.ToString());
+            }
             output.AppendLine(T("№;Ос X mm;От Y mm;До Y mm;Ъгъл °;Добавка mm;Дебелина mm;Радиус mm;Дължина mm;Ширина mm", "No;Axis X mm;From Y mm;To Y mm;Bend °;Allowance mm;Thickness mm;Radius mm;Length mm;Width mm"));
             for (int i = 0; i < last.Bends.Length; i++) output.AppendLine((i + 1) + ";" + string.Join(";", last.Bends[i].Concat([Spec.T, Spec.R, last.Length, Spec.Width]).Select(Num)));
         }
         return Encoding.UTF8.GetBytes(output.ToString());
     }
 }
-
-

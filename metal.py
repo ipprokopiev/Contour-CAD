@@ -32,7 +32,7 @@ def boolean(a,b,join=False):
     check(op.IsDone(),'Грешка при изрязване / Boolean failed')
     return only(op.Shape())
 
-def dxf(outline,holes,bends):
+def dxf(outline,holes,bends,slots,windows):
     layers={'0':7,'CUT':7,'BEND_UP':5,'BEND_DOWN':1}
     tags=['0','SECTION','2','HEADER','9','$ACADVER','1','AC1015','9','$INSUNITS','70','4','0','ENDSEC',
           '0','SECTION','2','TABLES','0','TABLE','2','LAYER','5','1','100','AcDbSymbolTable','70',str(len(layers))]
@@ -45,7 +45,18 @@ def dxf(outline,holes,bends):
         tags.extend(['11',str(end[0]),'21',str(end[1])] if len(end)==2 else ['40',str(end[0])])
     for a,b in zip(outline,outline[1:]+outline[:1]):entity('CUT',*a,*b)
     for x,y,d in holes:entity('CUT',x,y,d/2)
-    for x,y,Y,angle,_ in bends:entity('BEND_UP' if angle>0 else 'BEND_DOWN',x,y,x,Y)
+    for x,y,w,h in windows:
+        points=[(x+u*w/2,y+v*h/2) for u,v in [(-1,-1),(1,-1),(1,1),(-1,1)]]
+        for a,b in zip(points,points[1:]+points[:1]):entity('CUT',*a,*b)
+    for slot in slots:
+        lines,arcs=slot_entities(*slot)
+        for a,b in lines:entity('CUT',*a,*b)
+        for (x,y),r,start,end in arcs:
+            tags.extend(['0','ARC','5',format(len(tags),'X'),'100','AcDbEntity','8','CUT','100','AcDbCircle',
+                         '10',str(x),'20',str(y),'40',str(r),'100','AcDbArc','50',str(start),'51',str(end)])
+    for pos,a,b,angle,_,*direction in bends:
+        coords=(a,pos,b,pos) if direction and direction[0] else (pos,a,pos,b)
+        entity('BEND_UP' if angle>0 else 'BEND_DOWN',*coords)
     tags.extend(['0','ENDSEC','0','EOF'])
     return base64.b64encode(('\r\n'.join(tags)+'\r\n').encode('ascii')).decode()
 
@@ -53,10 +64,11 @@ def sheet(m,result,preview):
     t,r,k,w,g=(m[key] for key in ['T','R','K','Width','Relief'])
     lengths,angles,holes,table=(m[key] for key in ['Runs','Angles','Holes','Table'])
     check(0.05<=t<=100 and .05<=r<=1000 and 0<=k<=1 and .1<=w<=50000 and 0<=g<w/2-.01,'Дебелина, радиус, K или освобождаване / Thickness, radius, K or relief')
-    check(1<=len(lengths)<=21 and len(angles)+1==len(lengths) and len(holes)<=60 and len(table)<=40,'Проверете броя на полетата / Check row counts')
+    check(1<=len(lengths)<=21 and len(angles)+1==len(lengths) and len(holes)<=100 and len(table)<=40,'Проверете броя на полетата / Check row counts')
     check(all(0.1<=s<=50000 for s in lengths) and all(1<=abs(a)<=180 for a in angles),'Прави участъци ≥ 0.1 mm, ъгли ±1° … ±180° / Check lengths and angles')
     rates=dict(table)
     check(len(rates)==len(table) and all(1<=a<=180 and .001<=b<=10000 for a,b in rates.items()),'Невалидна компенсация / Invalid allowance table')
+    if m.get('Flanges'):return tray(m,result,preview,rates)
     # Mid-thickness arc for the solid. Only the developed length uses K.
     p=0j;rot=1+0j;along=0.;rho=r+t/2
     sides=[[],[]];runs=[];bends=[];bottom=[(0.,0.)]
@@ -113,21 +125,125 @@ def sheet(m,result,preview):
             for y in [0,w-g]:
                 folded=boolean(folded,prism([xyz(pt,y) for pt in quad],(0,g,0)),True)
         clean=ShapeUpgrade_UnifySameDomain(folded,True,True,False);clean.Build();folded=only(clean.Shape())
-    flat=prism([(x,y,0) for x,y in outline],(0,0,t))
-    for i,(x,y,d) in enumerate(holes):
-        rad=d/2
-        check(.05<=rad and rad<y<w-rad and all(math.hypot(x-X,y-Y)>rad+D/2+1.e-6 for X,Y,D in holes[:i]),'Застъпване на отвори или ръб / Hole overlap or edge clash')
-        hit=next((v for v in runs if v[0]+v[4]+rad<x<v[0]+v[1]-v[5]-rad),None)
-        check(hit,'Отвор пресича сгъвка, освобождаване или край / Hole crosses bend, relief or end')
-        x0,s,a,u,_,_=hit
-        start=a+u*(x-x0)-1j*u*(t/2+.001)
-        axis=gp_Ax2(gp_Pnt(*xyz(start,y)),gp_Dir(*xyz(u*1j,0)))
-        folded=boolean(folded,BRepPrimAPI_MakeCylinder(axis,rad,t+.002).Shape())
-        flat=boolean(flat,BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(x,y,-1),gp_Dir(0,0,1)),rad,t+2).Shape())
+    panels=[]
+    for x,s,a,u,left,right in runs:
+        def panel(px,py,z,x=x,a=a,u=u):
+            return xyz(a+u*(px-x)+1j*u*(z-t/2),py)
+        panels.append((x+left,0,x+s-right,w,panel))
+    return finish_sheet(m,result,preview,folded,outline,bends,panels)
+
+def slot_entities(x,y,w,h):
+    """Two tangent lines and two counter-clockwise semicircles in flat XY."""
+    r=min(w,h)/2
+    a=abs(w-h)/2
+    vertical=h>w
+    def point(p,q): return (x-q,y+p) if vertical else (x+p,y+q)
+    angle=90 if vertical else 0
+    return [(point(-a,-r),point(a,-r)),(point(a,r),point(-a,r))],[
+        (point(a,0),r,(angle-90)%360,(angle+90)%360),
+        (point(-a,0),r,(angle+90)%360,(angle+270)%360)]
+
+def cutter(x,y,w,h,r,point,t):
+    # The same contour is lifted into either a straight panel or the developed sheet.
+    axis=tuple(v-u for u,v in zip(point(x,y,0),point(x,y,1)))
+    def at(a,b):return gp_Pnt(*point(a,b,-.001))
+    if w==h and r:
+        return BRepPrimAPI_MakeCylinder(gp_Ax2(at(x,y),gp_Dir(*axis)),r,t+.002).Shape()
+    if not r:
+        return prism([point(x+u*w/2,y+v*h/2,-.001) for u,v in [(-1,-1),(1,-1),(1,1),(-1,1)]],tuple(a*(t+.002) for a in axis))
+    wire=BRepBuilderAPI_MakeWire()
+    lines,arcs=slot_entities(x,y,w,h)
+    for (a,b),((cx,cy),rad,begin,end) in zip(lines,arcs):
+        wire.Add(BRepBuilderAPI_MakeEdge(at(*a),at(*b)).Edge())
+        def on(deg):
+            q=math.radians(deg)
+            return at(cx+rad*math.cos(q),cy+rad*math.sin(q))
+        wire.Add(BRepBuilderAPI_MakeEdge(GC_MakeArcOfCircle(on(begin),on(begin+90),on(end)).Value()).Edge())
+    return BRepPrimAPI_MakePrism(BRepBuilderAPI_MakeFace(wire.Wire()).Face(),gp_Vec(*axis).Multiplied(t+.002)).Shape()
+
+def finish_sheet(m,result,preview,folded,outline,bends,panels):
+    t=m['T']
+    holes=m['Holes']; slots=m.get('Slots',[]); windows=m.get('Windows',[])
+    check(len(holes)+len(slots)+len(windows)<=100,'До 100 изреза / Up to 100 cutouts')
+    flat=prism([(x,y,0) for x,y in outline],(0,0,t)) if preview else None
+    seen=[]
+    for group,rows in [('hole',holes),('slot',slots),('window',windows)]:
+        for i,row in enumerate(rows):
+            x,y,w=row[:3]; h=w if group=='hole' else row[3]
+            r=0 if group=='window' else min(w,h)/2
+            label={'hole':'Отвор / Hole','slot':'Прорез / Slot','window':'Прозорец / Window'}[group]+' '+str(i+1)
+            check(min(w,h)>=.1 and (group!='slot' or abs(w-h)>=.01),label+' · Размери / Dimensions')
+            panel=next((p for x0,y0,x1,y1,p in panels if x0<x-w/2 and y0<y-h/2 and x+w/2<x1 and y+h/2<y1),None)
+            check(panel,label+' · Пресича сгъвка или ръб / Crosses bend or edge')
+            # Circular holes, round-ended slots and rectangles are rounded boxes.
+            for X,Y,W,H,R in seen:
+                dx=max(0,abs(x-X)-(w+W)/2+r+R)
+                dy=max(0,abs(y-Y)-(h+H)/2+r+R)
+                check(math.hypot(dx,dy)>r+R+1e-6,label+' · Застъпване / Overlap')
+            seen.append((x,y,w,h,r))
+            folded=boolean(folded,cutter(x,y,w,h,r,panel,t))
+            if preview:flat=boolean(flat,cutter(x,y,w,h,r,lambda u,v,z:(u,v,z),t))
     response=dict(Bodies=[result(folded)])
     if preview:
-        response.update(Flat=result(flat),Outline=outline,Bends=bends,Length=along,Dxf=dxf(outline,holes,bends))
+        response.update(Flat=result(flat),Outline=outline,Bends=bends,Length=max(x for x,y in outline),
+                        Dxf=dxf(outline,holes,bends,slots,windows))
     return response
+
+def tray(m,result,preview,rates):
+    t,r,k,g=m['T'],m['R'],m['K'],m['Relief']
+    L,W=m['Runs'][0],m['Width']
+    flanges=m['Flanges']
+    check(len(flanges)==4 and min(L,W)>2*g+.1 and max(L,W)<=50000,'Размери на дъното / Base dimensions')
+    spans=[]; pads=[]
+    for length,angle in flanges:
+        check((length==0 or .1<=length<=10000) and 1<=abs(angle)<=90,'Стена 0 или ≥ 0,1 mm, ъгъл ±1° … ±90° / Check flange and bend angle')
+        ba=rates.get(abs(angle),math.radians(abs(angle))*(r+k*t)) if length else 0
+        spans.append(ba);pads.append(length+ba)
+    # Sides are left, right, front, rear. Walk around the base counter-clockwise.
+    left,front=pads[0],pads[2]
+    base=[(left,front),(left+L,front),(left+L,front+W),(left,front+W)]
+    folded=prism([(x,y,-t/2) for x,y in base],(0,0,t))
+    panels=[(left,front,left+L,front+W,lambda x,y,z:(x,y,z-t/2))]
+    outline=[];bends=[]
+    def side(n,idx):
+        nonlocal folded
+        x,y=base[n];X,Y=base[(n+1)%4]
+        width=math.hypot(X-x,Y-y)
+        u,v=(X-x)/width,(Y-y)/width
+        # The outward direction in the sheet plane is (v,-u).
+        def xy(d,s):return (x+v*d+u*s,y-u*d+v*s)
+        def world(d,s,z):return (*xy(d,s),z)
+        length,angle=flanges[idx]
+        outline.append((x,y))
+        if length==0:return
+        ba=spans[idx]; reach=pads[idx]
+        if g:outline.append(xy(0,g))
+        outline.extend([xy(reach,g),xy(reach,width-g)])
+        if g:outline.append(xy(0,width-g))
+        A,B=xy(ba/2,g),xy(ba/2,width-g)
+        hor=int(bool(u));lo,hi=sorted([A[1-hor],B[1-hor]])
+        bends.append([A[hor],lo,hi,angle,ba,hor])
+        rho=r+t/2; sign=1 if angle>0 else -1
+        turn=math.radians(abs(angle));sn,cs=math.sin(turn),math.cos(turn)
+        def arc(q,off):return gp_Pnt(*world((rho+off)*math.sin(q),g,sign*(rho-(rho+off)*math.cos(q))))
+        def tip(off):return gp_Pnt(*world((rho+off)*sn+length*cs,g,sign*(rho-(rho+off)*cs+length*sn)))
+        wire=BRepBuilderAPI_MakeWire()
+        def curve(a,b,off):
+            wire.Add(BRepBuilderAPI_MakeEdge(GC_MakeArcOfCircle(arc(a,off),arc((a+b)/2,off),arc(b,off)).Value()).Edge())
+        def line(a,b):wire.Add(BRepBuilderAPI_MakeEdge(a,b).Edge())
+        q=t/2
+        curve(0,turn,q); line(arc(turn,q),tip(q)); line(tip(q),tip(-q))
+        line(tip(-q),arc(turn,-q)); curve(turn,0,-q); line(arc(0,-q),arc(0,q))
+        wall=BRepPrimAPI_MakePrism(BRepBuilderAPI_MakeFace(wire.Wire()).Face(),gp_Vec(u*(width-2*g),v*(width-2*g),0)).Shape()
+        folded=boolean(folded,wall,True)
+        a,b=xy(ba,g),xy(reach,width-g)
+        def map_panel(px,py,z):
+            s=(px-x)*u+(py-y)*v;d=(px-x)*v-(py-y)*u-ba
+            off=z-t/2
+            return world((rho+off)*sn+d*cs,s,sign*(rho-(rho+off)*cs+d*sn))
+        panels.append((min(a[0],b[0]),min(a[1],b[1]),max(a[0],b[0]),max(a[1],b[1]),map_panel))
+    for n,idx in enumerate([2,1,3,0]):side(n,idx)
+    return finish_sheet(m,result,preview,folded,outline,bends,panels)
 
 def frame(m,result,preview):
     X,Y,H,a,t,stock,kerf,weld=(m[key] for key in ['X','Y','Height','Size','T','Stock','Kerf','Weld'])
@@ -213,5 +329,3 @@ def frame(m,result,preview):
     response=dict(Bodies=[result(s) for s in solids+welds])
     if preview:response.update(Cuts=cuts,Free=free)
     return response
-
-

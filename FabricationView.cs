@@ -14,35 +14,7 @@ partial class MetalWindow
     double yaw = -.92, pitch = .53, eye = 200;
     Point3D focus;
     double patternScale, patternLeft, patternBottom;
-    void BeginPlacement()
-    {
-        placing = true; host.Cursor = Cursors.Cross;
-        status.Text = T("Ляв клик · добави отвор     Десен · изтрий най-близкия отвор     Esc · край", "Click · add hole     Right click · delete nearest hole     Esc · finish");
-    }
-    void EndPlacement() { placing = false; host.Cursor = null; }
     internal static Point PatternPoint(Point p, double l, double b, double scale) => new(Math.Round((p.X - l) / scale, 2), Math.Round((b - p.Y) / scale, 2));
-    void PlaceHole(Point pos, bool remove)
-    {
-        var pt = PatternPoint(pos, patternLeft, patternBottom, patternScale);
-        var holes = Spec.Holes.ToList();
-        if (remove)
-        {
-            var near = holes.MinBy(v => (new Point(v[0], v[1]) - pt).Length);
-            if (near == null || (new Point(near[0], near[1]) - pt).Length > near[2] / 2 + 5 / patternScale) return;
-            holes.Remove(near);
-        }
-        else
-        {
-            if (!double.TryParse(diameter.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double d) || !double.IsFinite(d) || d < .1 || d > Spec.Width) { status.Text = T("Проверете диаметъра.", "Check the diameter."); return; }
-            holes.Add([pt.X, pt.Y, d]);
-        }
-        var candidate = Spec with { Holes = holes.ToArray() };
-        Compute(Request(candidate), res =>
-        {
-            Spec = candidate; fields["holes"].Text = string.Join("\n", holes.Select(row => string.Join("   ", row.Select(Exact))));
-            var transform = sheetTransform.Matrix; ShowResult(res, true); sheetTransform.Matrix = transform; BeginPlacement();
-        });
-    }
     void InitScene()
     {
         root.Children.Add(host);
@@ -58,14 +30,19 @@ partial class MetalWindow
         Point prev = default;
         host.MouseDown += (_, e) =>
         {
-            if (cube.IsMouseOver || nav.IsMouseOver) return;
+            if (cube.IsMouseOver || nav.IsMouseOver || Mouse.Captured is System.Windows.Controls.Primitives.Thumb) return;
             if (placing && flat && e.ChangedButton is MouseButton.Left or MouseButton.Right) { PlaceHole(e.GetPosition(blank), e.ChangedButton == MouseButton.Right); e.Handled = true; return; }
             prev = e.GetPosition(host); host.CaptureMouse();
             if (frame && e.ChangedButton == MouseButton.Left && VisualTreeHelper.HitTest(scene, prev) is RayMeshGeometry3DHitTestResult hit && hit.ModelHit is GeometryModel3D gm) Highlight(models.IndexOf(gm));
         };
         host.MouseUp += (_, _) => host.ReleaseMouseCapture();
+        host.MouseLeave += (_, _) => guide.Data = null;
         host.MouseMove += (_, e) =>
         {
+            if (placing && flat && !running && !host.IsMouseCaptured)
+            {
+                if (nav.IsMouseOver) guide.Data = null; else PreviewShape(e.GetPosition(blank));
+            }
             if (!host.IsMouseCaptured) return;
             var now = e.GetPosition(host); var d = now - prev; prev = now;
             if (flat) { var m = sheetTransform.Matrix; m.Translate(d.X, d.Y); sheetTransform.Matrix = m; return; }
@@ -149,7 +126,7 @@ partial class MetalWindow
     {
         if (last?.Flat == null) return;
         sheetTransform.Matrix = Matrix.Identity; blank.Children.Clear();
-        double scale = Math.Min(670 / last.Length, 410 / Spec.Width), w = last.Length * scale, h = Spec.Width * scale;
+        double scale = Math.Min(670 / last.Length, 410 / SheetWidth), w = last.Length * scale, h = SheetWidth * scale;
         double l = 420 - w / 2, b = 280 + h / 2;
         patternScale = scale; patternLeft = l; patternBottom = b;
         Point P(double x, double y) => new(l + scale * x, b - scale * y);
@@ -172,18 +149,28 @@ partial class MetalWindow
             var e = new Ellipse { Width = d, Height = d, Fill = Paint(app.dark ? "#263D50" : "#DBE7F1"), Stroke = Paint("#245574"), StrokeThickness = 2 };
             Canvas.SetLeft(e, center.X - d / 2); Canvas.SetTop(e, center.Y - d / 2); blank.Children.Add(e);
         }
+        foreach (var cut in Spec.Slots.Concat(Spec.Windows))
+        {
+            var center = P(cut[0], cut[1]); double cw = cut[2] * scale, ch = cut[3] * scale;
+            double radius = Spec.Slots.Contains(cut) ? Math.Min(cw, ch) / 2 : 0;
+            var box = new System.Windows.Shapes.Rectangle { Width = cw, Height = ch, RadiusX = radius, RadiusY = radius, Fill = Paint(app.dark ? "#263D50" : "#DBE7F1"), Stroke = Paint("#245574"), StrokeThickness = 1.6 };
+            Canvas.SetLeft(box, center.X - cw / 2); Canvas.SetTop(box, center.Y - ch / 2); blank.Children.Add(box);
+        }
         double prev = -100;
         foreach (var v in last.Bends)
         {
-            var a = P(v[0], v[1]); var end = P(v[0], v[2]);
+            var a = Horizontal(v) ? P(v[1], v[0]) : P(v[0], v[1]); var end = Horizontal(v) ? P(v[2], v[0]) : P(v[0], v[2]);
             var color = Paint(v[3] > 0 ? "#047ED2" : "#CB4E24");
             Stroke(a.X, a.Y, end.X, end.Y, color, true);
-            if (a.X - prev > 71) { Text((v[3] > 0 ? "↑ " : "↓ ") + Num(Math.Abs(v[3])) + "°", a.X, b - h - 25, app.dark ? ink : color); prev = a.X; }
+            if (Horizontal(v)) Text((v[3] > 0 ? "↑ " : "↓ ") + Num(Math.Abs(v[3])) + "°", l + w + 35, a.Y, app.dark ? ink : color, 15);
+            else if (Spec.IsTray || a.X - prev > 71) { Text((v[3] > 0 ? "↑ " : "↓ ") + Num(Math.Abs(v[3])) + "°", a.X, b - h - 25, app.dark ? ink : color); prev = a.X; }
         }
-        Stroke(l, b + 40, l + w, b + 40, ink); Stroke(l - 34, b, l - 34, b - h, ink);
+        Stroke(l, b + 40, l + w, b + 40, ink); Stroke(l - 34, b, l - 34, b - h / 2 + 13, ink); Stroke(l - 34, b - h / 2 - 13, l - 34, b - h, ink);
         foreach (double x in new[] { l, l + w }) Stroke(x, b + 6, x, b + 48, ink);
         foreach (double y in new[] { b, b - h }) Stroke(l - 42, y, l - 6, y, ink);
-        Text(Num(last.Length) + " mm", 420, b + 58, ink); Text(Num(Spec.Width), l - 52, b - h / 2, ink);
+        Text(Num(last.Length) + " mm", 420, b + 58, ink); Text(Num(SheetWidth), l - 38, b - h / 2, ink, 15);
+        guide.Data = null; blank.Children.Add(guide);
+        Grips();
     }
     internal void ShowResult(Result data, bool unfolded)
     {
@@ -196,22 +183,24 @@ partial class MetalWindow
         if (!frame)
         {
             Head(T("РАЗГЪВКА   /   mm", "FLAT PATTERN   /   mm"));
-            summary.Children.Add(new TextBlock { Text = Num(last.Length) + " × " + Num(Spec.Width), FontSize = 19, FontWeight = FontWeights.SemiBold, Foreground = TextColor });
+            summary.Children.Add(new TextBlock { Text = Num(last.Length) + " × " + Num(SheetWidth), FontSize = 19, FontWeight = FontWeights.SemiBold, Foreground = TextColor });
             Info($"t {Num(Spec.T)}    R {Num(Spec.R)}    K {Num(Spec.K)}");
             Info(T("Отвори   ", "Holes   ") + Spec.Holes.Length + "    ·    " + T("Сгъвки   ", "Bends   ") + last.Bends.Length);
+            Info(T("Прорези ", "Slots ") + Spec.Slots.Length + "  ·  " + T("Прозорци ", "Windows ") + Spec.Windows.Length);
+            Info(T("Нетна площ   ", "Net area   ") + Num(last.Flat.Volume / Spec.T / 100) + " cm²\n" + T("Маса ≈ ", "Mass ≈ ") + Num(last.Flat.Volume * Spec.Density / 1000000) + " kg");
             Head(T("ЛИНИИ НА ОГЪВАНЕ", "BEND LINES"));
             for (int i = 0; i < last.Bends.Length; i++)
             {
                 var a = last.Bends[i]; var color = a[3] > 0 ? "#1686C6" : "#CA632F";
                 var entry = new StackPanel { Margin = new Thickness(8, 3, 4, 3) };
-                entry.Children.Add(new TextBlock { Text = $"{i + 1}     " + (a[3] > 0 ? "↑   " : "↓   ") + Num(Math.Abs(a[3])) + "°     X " + Num(a[0]), FontWeight = FontWeights.SemiBold });
+                entry.Children.Add(new TextBlock { Text = $"{i + 1}     " + (a[3] > 0 ? "↑   " : "↓   ") + Num(Math.Abs(a[3])) + (Horizontal(a) ? "°     Y " : "°     X ") + Num(a[0]), FontWeight = FontWeights.SemiBold });
                 entry.Children.Add(new TextBlock { Text = T("Добавка  ", "Allowance  ") + Num(a[4]) + " mm", FontSize = 12 });
                 summary.Children.Add(new Border { Child = entry, BorderThickness = new Thickness(3, 0, 0, 0), BorderBrush = Paint(color), Margin = new Thickness(1, 5, 0, 5) });
             }
             Head(T("СЛОЕВЕ   /   DXF", "LAYERS   /   DXF"));
             Info("CUT    ·    " + T("Контур", "Outline") + "\n↑  BEND_UP\n↓  BEND_DOWN");
             Info(T("Начало X, Y долу вляво. Дължините са по неутралния слой.", "X, Y origin at bottom left. Lengths follow the neutral layer."));
-            status.Text = (flat ? T("Разгъвка", "Flat pattern") : T("Сгънат детайл", "Folded sheet")) + "     /     " + Num(last.Length) + " × " + Num(Spec.Width) + " mm      ·      " + T("Колело за мащабиране", "Wheel to zoom");
+            status.Text = (flat ? T("Разгъвка", "Flat pattern") : T("Сгънат детайл", "Folded sheet")) + "     /     " + Num(last.Length) + " × " + Num(SheetWidth) + " mm      ·      " + T("Колело за мащабиране", "Wheel to zoom");
         }
         else
         {
@@ -238,5 +227,3 @@ partial class MetalWindow
         }
     }
 }
-
-

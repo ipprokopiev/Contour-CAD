@@ -1,12 +1,20 @@
 # Contour CAD
 
-**Windows x64 · Български / English · 0.9.2**
+**Windows x64 · Български / English · 0.9.3**
 
 [Изтегляне за Windows / Download for Windows](https://github.com/ipprokopiev/Contour-CAD/releases/latest) · [Ръководство](Readme-BG.txt) · [Build and tests](Build.txt) · [Components](Components.txt)
 
 Contour CAD е настолно приложение за параметрично 3D моделиране, технически чертежи, сглобки и подготовка за 3D печат. Проектите се съхраняват локално.
 
 ![Contour CAD — подготовка на детайли за 3D печат](docs/print.png)
+
+## Ламарина / Sheet metal
+
+Изберете **Примери → Ламарина · Вентилиран корпус**. В разгъвката влачете сините дръжки за дължината на стените. Използвайте **От скица** за правоъгълна основа с кръгли и правоъгълни отвори.
+
+Open **Examples → Sheet metal · Vented enclosure**. Set individual wall lengths and signed angles, place arrays of holes, slots and rectangular windows on straight panels, then export folded or flat STEP, flat DXF or bend coordinates as CSV. Use 0.9.3 or later to edit these projects.
+
+![Sheet metal flat pattern](docs/sheet-flat.png)
 
 ## Изтегляне с влачене / Interactive extrusion
 

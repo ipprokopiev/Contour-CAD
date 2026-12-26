@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-<PropertyGroup><Version>0.9.2</Version><Product>Contour CAD</Product></PropertyGroup>
+<PropertyGroup><Version>0.9.3</Version><Product>Contour CAD</Product></PropertyGroup>
 <PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
 <ItemGroup><None Update="kernel.py;features.py;assembly.py;drawing.py;metal.py" CopyToOutputDirectory="PreserveNewest" /></ItemGroup><ItemGroup>
   <None Update="Guides/*.txt" TargetPath="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

@@ -84,6 +84,7 @@ partial class Studio
     {
         var menu = new ContextMenu();
         var items = new[]{
+            ("Enclosure",L("Ламарина · Вентилиран корпус","Sheet metal · Vented enclosure")),
             ("PullPlates",L("Изтегляне · Две плочи","Extrude · Two plates")),
             ("Cube20",L("3D печат · Куб 20 mm","3D print · Cube 20 mm")),
             ("PrintKit",L("3D печат · Монтажен комплект","3D print · Mounting kit")),
@@ -121,6 +122,7 @@ partial class Studio
         {
             LoadFrames(frames, Path.GetFileName(path));
             if (id == "PullPlates") ShowModel();
+            if (id == "Enclosure") Dispatcher.BeginInvoke(new Action(()=>OpenMetal(false)));
         });
     }
     void Browser()
@@ -220,7 +222,7 @@ partial class Studio
         layout.Background = Line; top.Background = B("#182939"); tabs.Background = Soft;
         tools.Background = tree.Background = inspector.Background = historyBar.Background = Paper; foot.Background = Soft;
         coords.Foreground = status.Foreground = Muted;
-        var title = Label(top, "◈   CONTOUR   /   0.9.2", true, "#FFFFFF"); title.Margin = new Thickness(13, 10, 20, 7);
+        var title = Label(top, "◈   CONTOUR   /   0.9.3", true, "#FFFFFF"); title.Margin = new Thickness(13, 10, 20, 7);
         Btn(top, L("Нов", "New"), () => { if (Discard()) LoadDoc(Sketch.Empty); }, tip: "Ctrl + N");
         Btn(top, L("Отвори", "Open"), Open, tip: "Ctrl + O");
         Btn(top, L("Запиши", "Save"), Save, tip: "Ctrl + S");

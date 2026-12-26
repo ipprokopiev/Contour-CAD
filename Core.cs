@@ -35,7 +35,7 @@ partial class Studio : Window
         PreviewKeyDown += (_, e) => { if (!busy) Guard(() => KeyPress(e)); };
         Refresh();
     }
-    void Caption() => Title = "Contour CAD   0.9.2     /     " + (name == "" ? L("Без име", "Untitled") : name) + (Dirty ? "   *" : "");
+    void Caption() => Title = "Contour CAD   0.9.3     /     " + (name == "" ? L("Без име", "Untitled") : name) + (Dirty ? "   *" : "");
     internal Exception testFailure;
     internal bool testing;
     internal bool Busy => busy;
@@ -100,7 +100,7 @@ partial class Studio : Window
     }
     void Save()
     {
-        var f = new SaveFileDialog { Filter = "Contour CAD 0.9.2|*.contour9", FileName = Path.GetFileNameWithoutExtension(name) };
+        var f = new SaveFileDialog { Filter = "Contour CAD 0.9.3|*.contour9", FileName = Path.GetFileNameWithoutExtension(name) };
         if (f.ShowDialog(this) == true)
         {
             Project.Save(f.FileName, past.Reverse().Append(Current));
@@ -190,6 +190,7 @@ partial class Studio : Window
         var app = new Application();
         var studio = new Studio();
         if (args.Contains("--demo-pull")) studio.Loaded += (_, _) => studio.OpenExample("PullPlates");
+        if (args.Contains("--demo-sheet")) studio.Loaded += (_, _) => studio.OpenExample("Enclosure");
         return app.Run(studio);
     }
 }
