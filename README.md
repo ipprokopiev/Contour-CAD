@@ -1,12 +1,20 @@
 # Contour CAD
 
-**Windows x64 · Български / English · 0.9.1**
+**Windows x64 · Български / English · 0.9.2**
 
 [Изтегляне за Windows / Download for Windows](https://github.com/ipprokopiev/Contour-CAD/releases/latest) · [Ръководство](Readme-BG.txt) · [Build and tests](Build.txt) · [Components](Components.txt)
 
 Contour CAD е настолно приложение за параметрично 3D моделиране, технически чертежи, сглобки и подготовка за 3D печат. Проектите се съхраняват локално.
 
 ![Contour CAD — подготовка на детайли за 3D печат](docs/print.png)
+
+## Изтегляне с влачене / Interactive extrusion
+
+Изберете **Примери → Изтегляне · Две плочи**. Влачете бялата стрелка и изберете **Обединение** или **Изрязване**. Отметките определят кои тела да се променят.
+
+Select a closed sketch profile and press **E**. Drag an axis in the lower left to orient the profile, then drag the white arrow to adjust the signed distance. Face sketches follow the face normal. Choose **New body**, **Join**, **Cut** or **Intersect** and review the affected bodies before applying. Use version 0.9.2 or newer to regenerate multi-target or reoriented extrusions.
+
+![Extrude and cut two plates](docs/extrude.png)
 
 ## Първи стъпки
 

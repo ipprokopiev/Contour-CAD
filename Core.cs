@@ -31,11 +31,11 @@ partial class Studio : Window
         board = new(this); saved = Current;
         Layout();
         Closing += (_, e) => e.Cancel = busy || !Discard();
-        Closed += (_, _) => kernel.Dispose();
+        Closed += (_, _) => { EndPull(); kernel.Dispose(); };
         PreviewKeyDown += (_, e) => { if (!busy) Guard(() => KeyPress(e)); };
         Refresh();
     }
-    void Caption() => Title = "Contour CAD   0.9.1     /     " + (name == "" ? L("Без име", "Untitled") : name) + (Dirty ? "   *" : "");
+    void Caption() => Title = "Contour CAD   0.9.2     /     " + (name == "" ? L("Без име", "Untitled") : name) + (Dirty ? "   *" : "");
     internal Exception testFailure;
     internal bool testing;
     internal bool Busy => busy;
@@ -100,7 +100,7 @@ partial class Studio : Window
     }
     void Save()
     {
-        var f = new SaveFileDialog { Filter = "Contour CAD 0.9.1|*.contour9", FileName = Path.GetFileNameWithoutExtension(name) };
+        var f = new SaveFileDialog { Filter = "Contour CAD 0.9.2|*.contour9", FileName = Path.GetFileNameWithoutExtension(name) };
         if (f.ShowDialog(this) == true)
         {
             Project.Save(f.FileName, past.Reverse().Append(Current));
@@ -181,24 +181,15 @@ partial class Studio : Window
     internal void ShowModel()
     {
         if (selected < 0) { if (bodies.Length > 0) ShowScene(true); return; }
-        board.Reset(); command = "Extrude"; Refresh();
+        Command("Extrude");
     }
     [STAThread]
     static int Main(string[] args)
     {
         if (args.Contains("--test")) return Tests.Run();
-        return new Application().Run(new Studio());
+        var app = new Application();
+        var studio = new Studio();
+        if (args.Contains("--demo-pull")) studio.Loaded += (_, _) => studio.OpenExample("PullPlates");
+        return app.Run(studio);
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-

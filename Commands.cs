@@ -69,22 +69,7 @@ partial class Studio
         Label(properties, Tr(op).ToUpperInvariant() + "    /    mm", true);
         var target = active;
         if (Advanced(op, target)) { }
-        else if (op == "Extrude")
-        {
-            var h = Field(L("Дължина", "Distance"), doc.Height);
-            var offset = Field(L("Начало", "Offset"), 0);
-            string[] modes = bodies.Length == 0 ? ["Extrude"] : ["Extrude", "Cut", "Join", "Intersect"];
-            var mode = Combo(L("Операция", "Operation"), modes.Select(m => m == "Extrude" ? L("Ново тяло", "New body") : Tr(m)).ToArray());
-            var dest = bodies.Length == 0 ? null : Combo(L("Цел за комбиниране", "Combine target"), Enumerable.Range(0, bodies.Length).Select(BodyName).ToArray(), active);
-            Label(properties, L("Отрицателна дължина обръща посоката. Началото е отместване от равнината.", "Negative distance reverses direction. Offset sets the start from the plane."));
-            apply = () =>
-            {
-                double distance = Num(h), start = Num(offset); int i = selected;
-                var kind = modes[mode.SelectedIndex]; int at = dest?.SelectedIndex ?? -1;
-                int[] targets = kind == "Extrude" ? [] : [at];
-                Record(kind == "Extrude" ? kind : "Extrude" + kind, [h.Text, offset.Text], [i], targets, targets, doc with { Height = Math.Abs(distance), Profile = i });
-            };
-        }
+        else if (op == "Extrude") { StartPull(); return; }
         else if (op == "Hole")
         {
             var plane = Combo(L("Равнина на центъра", "Center plane"), ["XY", "XZ", "YZ"], (int)doc.Plane);
@@ -157,14 +142,3 @@ partial class Studio
         Btn(properties, L("Изтрий тялото", "Delete body"), () => Record("Remove", [], [], [], [active]));
     }
 }
-
-
-
-
-
-
-
-
-
-
-

@@ -102,6 +102,21 @@ class Kernel : IDisposable
             radius = e.Type == ShapeType.Circle ? e.Radius : 0
         }).Bodies;
     }
+    public Body[] PullBoolean(string mode, Body[] targets, Body tool) => targets.Length == 1
+        ? Combine(mode, targets[0], tool)
+        : Run(new { op = "PullBoolean", mode, data = new[] { tool.Data }.Concat(targets.Select(b => b.Data)) }).Bodies;
+
+    // 0 = disjoint, 1 = joinable contact, 2 = shared volume. Bounds only eliminate candidates.
+    internal int[] Contacts(Body tool, Body[] parts)
+    {
+        var ids = Enumerable.Range(0, parts.Length).Where(i => Enumerable.Range(0, 3).All(axis =>
+            parts[i].Bounds[axis] <= tool.Bounds[axis + 3] + 1e-7 && parts[i].Bounds[axis + 3] >= tool.Bounds[axis] - 1e-7)).ToArray();
+        var result = new int[parts.Length];
+        if (ids.Length == 0) return result;
+        var hits = Run(new { op = "PullContacts", data = new[] { tool.Data }.Concat(ids.Select(i => parts[i].Data)) }).Free;
+        for (int i = 0; i < ids.Length; i++) result[ids[i]] = (int)hits[i];
+        return result;
+    }
     public Body[] Combine(string op, Body target, Body tool) => Run(new { op, data = new[] { target.Data, tool.Data } }).Bodies;
     public Body[] Modify(string op, Body target, int[] ids, double size)
     {
@@ -179,14 +194,3 @@ record Project(int Version, string[] Data, Entry[] History, Feature[] Catalog = 
         }).ToArray();
     }
 }
-
-
-
-
-
-
-
-
-
-
-

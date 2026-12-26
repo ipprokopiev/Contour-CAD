@@ -36,6 +36,8 @@ partial class Studio : Window
         if (e.Key == Key.P && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; ParametersDialog(); return; }
         if (Keyboard.FocusedElement is TextBox { AcceptsReturn: true } && e.Key == Key.Enter) return;
         if (!editing && e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.None) { Search(); e.Handled = true; return; }
+        if (command == "Extrude" && e.Key == Key.Enter) { apply?.Invoke(); e.Handled = true; return; }
+        if (command == "Extrude" && !editing && e.Key == Key.F) { pull?.Fit(); e.Handled = true; return; }
         if (editing && e.Key == Key.Enter) { apply?.Invoke(); e.Handled = true; return; }
         if (e.Key == Key.Escape) { if (command != "") { command = ""; Refresh(); } else if (model) ShowSketch(); else SetTool(null); e.Handled = true; return; }
         if (editing) return;
@@ -97,10 +99,3 @@ partial class Studio : Window
 
     }
 }
-
-
-
-
-
-
-

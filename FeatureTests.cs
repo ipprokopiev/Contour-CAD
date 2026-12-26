@@ -18,6 +18,7 @@ static partial class Tests
         void Invoke(string op)
         {
             ui.Command(op);
+            if(ui.pull!=null) PumpUntil(()=>ui.pull.Ready);
             ui.apply();
             var loop = new DispatcherFrame(); var deadline = DateTime.UtcNow.AddSeconds(70);
             var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(20) };
@@ -94,7 +95,3 @@ static partial class Tests
         SynchronizationContext.SetSynchronizationContext(previous);
     }
 }
-
-
-
-

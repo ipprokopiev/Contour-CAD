@@ -84,6 +84,7 @@ partial class Studio
     {
         var menu = new ContextMenu();
         var items = new[]{
+            ("PullPlates",L("Изтегляне · Две плочи","Extrude · Two plates")),
             ("Cube20",L("3D печат · Куб 20 mm","3D print · Cube 20 mm")),
             ("PrintKit",L("3D печат · Монтажен комплект","3D print · Mounting kit")),
             ("MillPlate",L("CAM · Джоб и четири отвора","CAM · Pocket and four holes")),
@@ -104,18 +105,23 @@ partial class Studio
             ("Thread-M10",L("M10 · Външна дясна резба","M10 · Right-hand external thread")),
             ("Thread-left",L("M10 · Вътрешна лява резба","M10 · Left-hand internal thread"))
         };
-        foreach (var (id, title) in items) Item(menu, title, () =>
-        {
-            if (!Discard()) return;
-            var path = Path.Combine(AppContext.BaseDirectory, "Examples", id + ".contour9");
-            if (!File.Exists(path)) path = Path.ChangeExtension(path, ".contour8");
-            if (!File.Exists(path)) path = Path.ChangeExtension(path, ".contour7");
-            if (!File.Exists(path)) path = Path.ChangeExtension(path, ".contour6");
-            if (!File.Exists(path)) path = Path.ChangeExtension(path, ".contour5");
-            if (!File.Exists(path)) path = Path.ChangeExtension(path, ".contour4");
-            Work(() => Project.Read(path, kernel), frames => LoadFrames(frames, Path.GetFileName(path)));
-        });
+        foreach (var (id, title) in items) Item(menu, title, () => OpenExample(id));
         menu.IsOpen = true;
+    }
+    void OpenExample(string id)
+    {
+        if (!Discard()) return;
+        var path = Path.Combine(AppContext.BaseDirectory, "Examples", id + ".contour9");
+        if (!File.Exists(path)) path = Path.ChangeExtension(path, ".contour8");
+        if (!File.Exists(path)) path = Path.ChangeExtension(path, ".contour7");
+        if (!File.Exists(path)) path = Path.ChangeExtension(path, ".contour6");
+        if (!File.Exists(path)) path = Path.ChangeExtension(path, ".contour5");
+        if (!File.Exists(path)) path = Path.ChangeExtension(path, ".contour4");
+        Work(() => Project.Read(path, kernel), frames =>
+        {
+            LoadFrames(frames, Path.GetFileName(path));
+            if (id == "PullPlates") ShowModel();
+        });
     }
     void Browser()
     {
@@ -198,7 +204,7 @@ partial class Studio
         Item(m, L("Отдясно", "Right"), () => View(0, 0));
         Item(m, L("Износ STL", "Export STL"), () => Export(false)); m.IsOpen = true;
     }
-    string Hint() => model ? L("Влачене за въртене   •   Среден бутон за преместване   •   Ctrl за няколко ръба", "Drag to orbit   •   Middle mouse to pan   •   Ctrl for multiple edges") :
+    string Hint() => command == "Extrude" ? L("Влачете стрелка   •   Десен бутон за въртене   •   Enter за прилагане   •   Esc за отказ", "Drag an arrow   •   Right drag to orbit   •   Enter to apply   •   Esc to cancel") : model ? L("Влачене за въртене   •   Среден бутон за преместване   •   Ctrl за няколко ръба", "Drag to orbit   •   Middle mouse to pan   •   Ctrl for multiple edges") :
         board.Tool == null ? L("Избор   •   D за размер   •   E за изтегляне", "Select   •   D for dimension   •   E to extrude") :
         Kind(board.Tool.Value) + L("   •   Esc за избор", "   •   Esc to select");
     public void Position(Point p, double step)
@@ -208,12 +214,13 @@ partial class Studio
     }
     void Refresh()
     {
+        EndPull();
         Caption(); apply = null;
         foreach (var bar in new[] { top, tabs, tools, tree, properties, timeline, foot }) bar.Children.Clear();
         layout.Background = Line; top.Background = B("#182939"); tabs.Background = Soft;
         tools.Background = tree.Background = inspector.Background = historyBar.Background = Paper; foot.Background = Soft;
         coords.Foreground = status.Foreground = Muted;
-        var title = Label(top, "◈   CONTOUR   /   0.9.1", true, "#FFFFFF"); title.Margin = new Thickness(13, 10, 20, 7);
+        var title = Label(top, "◈   CONTOUR   /   0.9.2", true, "#FFFFFF"); title.Margin = new Thickness(13, 10, 20, 7);
         Btn(top, L("Нов", "New"), () => { if (Discard()) LoadDoc(Sketch.Empty); }, tip: "Ctrl + N");
         Btn(top, L("Отвори", "Open"), Open, tip: "Ctrl + O");
         Btn(top, L("Запиши", "Save"), Save, tip: "Ctrl + S");
@@ -261,18 +268,3 @@ partial class Studio
         else { Position(new(), 0); board.InvalidateVisual(); }
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

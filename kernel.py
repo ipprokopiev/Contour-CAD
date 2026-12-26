@@ -119,6 +119,44 @@ def build(q):
         if op=='Drawing':
             import drawing
             return drawing.sheet(shapes,q)
+    if op=='PullContacts':
+        tool=shapes[0]
+        hits=[]
+        for body in shapes[1:]:
+            common=BRepAlgoAPI_Common(body,tool)
+            require(common.IsDone(),'intersection')
+            if volume(common.Shape())>1e-9:
+                hits.append(2)
+            else:
+                union=BRepAlgoAPI_Fuse(body,tool)
+                require(union.IsDone(),'intersection')
+                hits.append(1 if len(parts(union.Shape(),TopAbs_SOLID))==1 else 0)
+        return dict(Free=hits)
+    if op=='PullBoolean':
+        tool=shapes[0]
+        mode=q['mode']
+        require(len(shapes)>1 and mode in ('Cut','Join','Intersect'))
+        output=[]
+        for target in shapes[1:]:
+            algo={'Join':BRepAlgoAPI_Fuse,'Cut':BRepAlgoAPI_Cut,'Intersect':BRepAlgoAPI_Common}[mode](target,tool)
+            require(algo.IsDone(),'miss')
+            algo.SimplifyResult()
+            value=algo.Shape()
+            solids=parts(value,TopAbs_SOLID)
+            if mode=='Join':
+                require(len(solids)==1,'miss')
+                tool=solids[0]
+            else:
+                if mode=='Cut':
+                    require(volume(value)<volume(target)-1e-9,'miss')
+                else:
+                    require(len(solids)>0,'miss')
+                output.extend(solids)
+        if mode=='Join':
+            output=[tool]
+        require(output,'empty')
+        require(len(output)<=100,'limit')
+        return dict(Bodies=[result(x) for x in output])
     if op=='Load':
         return dict(Bodies=[result(s) for s in shapes])
     if op in ('Import','STEP'):
@@ -195,10 +233,3 @@ if __name__=='__main__':
         except Exception as e:
             response=json.dumps(dict(Error=str(e)[:220] or 'invalid'))
         print('\n@CAD@'+response,flush=True)
-
-
-
-
-
-
-

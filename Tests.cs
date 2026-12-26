@@ -31,6 +31,10 @@ static partial class Tests
                 UpdateTests(Environment.GetCommandLineArgs().Contains("--live-update"));
                 File.WriteAllText("report.txt", checks + " checks passed"); return 0;
             }
+            if (Environment.GetCommandLineArgs().Contains("--pull"))
+            {
+                PullTests(); File.WriteAllText("report.txt",checks+" checks passed"); return 0;
+            }
             if (Environment.GetCommandLineArgs().Contains("--parameters"))
             {
                 var studio = new Studio();
@@ -164,6 +168,7 @@ static partial class Tests
             var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
             var deadline = DateTime.UtcNow.AddSeconds(15);
             timer.Tick += (_, _) => { if (ui.bodies.Length > 0 || DateTime.UtcNow > deadline) loop.Continue = false; };
+            PumpUntil(() => ui.pull.Ready);
             ui.apply(); timer.Start(); System.Windows.Threading.Dispatcher.PushFrame(loop); timer.Stop();
             System.Threading.SynchronizationContext.SetSynchronizationContext(context);
             Check(ui.model && ui.bodies.Length == 1 && Math.Abs(ui.bodies[0].Volume - 72000) < .001);
@@ -173,6 +178,7 @@ static partial class Tests
             MetalTests(ui);
             CamTests(ui);
             PrintTests(ui);
+            PullTests();
             UpdateTests(false);
             k.Dispose();
             File.WriteAllText("report.txt", checks + " checks passed"); return 0;
@@ -180,13 +186,3 @@ static partial class Tests
         catch (Exception ex) { File.WriteAllText("report.txt", ex.ToString()); return 1; }
     }
 }
-
-
-
-
-
-
-
-
-
-

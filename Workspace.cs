@@ -86,7 +86,7 @@ partial class Studio
             Tool("Extrude", Tr("Extrude"), ShowModel, command == "Extrude", selected >= 0);
             foreach (string k in new[] { "Revolve", "Sweep", "Loft" }) Op(k, selected >= 0);
             Group(L("Изглед", "View"));
-            Tool("Fit", L("Побери", "Fit"), board.Fit);
+            Tool("Fit", L("Побери", "Fit"), () => { if (pull != null) pull.Fit(); else board.Fit(); });
             Tool("Body", L("Към 3D", "Finish sketch"), () => Switch(true), false, bodies.Length > 0);
         }
         else
@@ -165,10 +165,3 @@ partial class Studio
         Filter(); popup.Loaded += (_, _) => input.Focus(); popup.ShowDialog();
     }
 }
-
-
-
-
-
-
-

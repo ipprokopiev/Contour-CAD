@@ -105,8 +105,14 @@ partial class Studio
             case "ExtrudeJoin":
             case "ExtrudeCut":
             case "ExtrudeIntersect":
+                // The plane override belongs to this feature, not to other uses of the same sketch.
+                if (o.Length > 1)
+                {
+                    if (s.Base != null || !Enum.IsDefined((Plane)o[1])) throw new InvalidDataException("profile");
+                    s = s with { Plane = (Plane)o[1] };
+                }
                 var extrusion = kernel.Extrude(s, o[0], d[0], d[1]);
-                return op == "Extrude" ? extrusion : kernel.Combine(op[7..], input[0], extrusion.Single());
+                return op == "Extrude" ? extrusion : kernel.PullBoolean(op[7..], input, extrusion.Single());
             case "Hole": return kernel.Hole(input[0], (Plane)o[0], d[0], d[1], d[2]);
             case "Fillet": case "Chamfer": return kernel.Modify(op, input[0], o, d[0]);
             case "Cut": case "Join": case "Intersect": return kernel.Combine(op, input[0], input[1]);
@@ -195,14 +201,3 @@ partial class Studio
         Work(() => Build(next, sketch), result => Publish(result with { Active = result.Bodies.Length == 0 ? -1 : Math.Clamp(active, 0, result.Bodies.Length - 1) }, op, stay));
     }
 }
-
-
-
-
-
-
-
-
-
-
-
