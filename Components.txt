@@ -1,0 +1,19 @@
+Contour CAD 0.9.1 • Windows x64
+The application uses Open CASCADE Technology (OCCT), copyright Open CASCADE SAS and other contributors, under GNU LGPL 2.1 with the Open CASCADE exception. See runtime/LICENSE_LGPL_21.txt and runtime/OCCT_LGPL_EXCEPTION.txt.
+OCCT sources: https://github.com/Open-Cascade-SAS/OCCT
+The native libraries are dynamically loaded from runtime/cadquery_ocp_novtk.libs and may be replaced by a compatible build. The separate Python process communicates via JSON.
+CadQuery OCP bindings, cadquery-ocp-novtk and cadquery-ocp-proxy 8.0.1.1.0: https://github.com/CadQuery/OCP and https://pypi.org/project/cadquery-ocp-novtk/ (see runtime/Apache-2.0.txt and wheel metadata).
+CPython 3.12.10 Windows x64 embeddable distribution, Python Software Foundation: runtime/LICENSE.txt.
+Upstream sources and project notices
+https://github.com/Open-Cascade-SAS/OCCT/tree/V8_0_0
+https://github.com/CadQuery/OCP
+https://www.python.org/downloads/release/python-31210/
+https://pypi.org/project/cadquery-ocp-novtk/8.0.1.1.0/
+The included Python environment omits local installation paths and generated caches.
+
+
+Drawing exports use ReportLab 4.4.9, Pillow 13.0.0 and charset-normalizer 3.5.2. See the licenses and metadata in runtime/*.dist-info. Arial is loaded from Windows at run time.
+
+
+
+

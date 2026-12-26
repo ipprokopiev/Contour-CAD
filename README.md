@@ -1,0 +1,30 @@
+# Contour CAD
+
+**Windows x64 · Български / English · 0.9.1**
+
+[Изтегляне за Windows / Download for Windows](https://github.com/ipprokopiev/Contour-CAD/releases/latest) · [Ръководство](Readme-BG.txt) · [Build and tests](Build.txt) · [Components](Components.txt)
+
+Contour CAD е настолно приложение за параметрично 3D моделиране, технически чертежи, сглобки и подготовка за 3D печат. Проектите се съхраняват локално.
+
+![Contour CAD — подготовка на детайли за 3D печат](docs/print.png)
+
+## Първи стъпки
+
+1. Инсталирайте [.NET Desktop Runtime 10 за Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0), ако липсва.
+2. От **Releases** изтеглете пакета с име, завършващо на `-win-x64.zip`. Извлечете цялата папка и отворете `Contour.exe`.
+3. Изберете **Примери → 3D печат · Монтажен комплект → 3D ПЕЧАТ**. Записвайте промените си в собствена папка извън програмата.
+4. Изберете **↓ Обновления** за проверка на нова версия. При налично издание изберете **Изтегли и инсталирай** и посочете папка. Отворете новото копие чрез **Стартирай**.
+
+## English
+
+Contour CAD is an experimental desktop CAD application with a C# WPF interface and a local Python process using Open CASCADE. Tools include constrained sketches, solid features, assemblies, drawings, sheet metal, frames, CAM simulation and mesh preparation. Open a sample under **Examples** and select **English** in the top bar to switch languages.
+
+Install .NET Desktop Runtime 10 x64. Extract the entire `-win-x64.zip` asset from [Releases](https://github.com/ipprokopiev/Contour-CAD/releases/latest) and run `Contour.exe`. The source archives do not include the Python runtime.
+
+**Updates** checks the latest stable release on demand. The application contacts GitHub without uploading your designs. It checks the asset size, GitHub SHA-256 digest and assembly version before placing a new copy in a separate directory. Launching the new copy is optional. Existing folders and shortcuts stay unchanged. The package is unsigned. The checksum relies on the same GitHub account as the package.
+
+**CAM е само за симулация. Не зареждайте примерния NC файл на машина.** CAM is for software simulation only. Do not run example NC files on equipment. Inspect exported meshes and sliced layers before printing.
+
+## Development
+
+See [build instructions](Build.txt), [release packaging](RELEASING.md) and [third-party notices](Components.txt). The current project extension is `.contour9`. Older examples are included for compatibility tests.

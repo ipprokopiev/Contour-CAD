@@ -1,0 +1,86 @@
+solid Contour_mm
+ facet normal 0 -1 0
+  outer loop
+   vertex 100 80 0
+   vertex 80 80 20
+   vertex 80 80 0
+  endloop
+ endfacet
+ facet normal 0 -1 0
+  outer loop
+   vertex 100 80 0
+   vertex 100 80 20
+   vertex 80 80 20
+  endloop
+ endfacet
+ facet normal 1 0 0
+  outer loop
+   vertex 100 100 0
+   vertex 100 80 20
+   vertex 100 80 0
+  endloop
+ endfacet
+ facet normal 1 0 -0
+  outer loop
+   vertex 100 100 0
+   vertex 100 100 20
+   vertex 100 80 20
+  endloop
+ endfacet
+ facet normal 0 1 0
+  outer loop
+   vertex 80 100 0
+   vertex 100 100 20
+   vertex 100 100 0
+  endloop
+ endfacet
+ facet normal 0 1 0
+  outer loop
+   vertex 80 100 0
+   vertex 80 100 20
+   vertex 100 100 20
+  endloop
+ endfacet
+ facet normal -1 0 0
+  outer loop
+   vertex 80 80 0
+   vertex 80 100 20
+   vertex 80 100 0
+  endloop
+ endfacet
+ facet normal -1 0 0
+  outer loop
+   vertex 80 80 0
+   vertex 80 80 20
+   vertex 80 100 20
+  endloop
+ endfacet
+ facet normal 0 -0 -1
+  outer loop
+   vertex 100 100 0
+   vertex 100 80 0
+   vertex 80 80 0
+  endloop
+ endfacet
+ facet normal -0 0 -1
+  outer loop
+   vertex 100 100 0
+   vertex 80 80 0
+   vertex 80 100 0
+  endloop
+ endfacet
+ facet normal 0 0 1
+  outer loop
+   vertex 100 100 20
+   vertex 80 80 20
+   vertex 100 80 20
+  endloop
+ endfacet
+ facet normal 0 0 1
+  outer loop
+   vertex 100 100 20
+   vertex 80 100 20
+   vertex 80 80 20
+  endloop
+ endfacet
+endsolid Contour_mm

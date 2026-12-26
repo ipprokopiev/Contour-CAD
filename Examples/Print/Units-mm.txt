@@ -1,0 +1,1 @@
+STL, OBJ, 3MF — mm. Cube20 = 20 × 20 × 20 mm. OpenCube.stl = тест за поправка, липсва един триъгълник / repair test, one missing triangle.

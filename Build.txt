@@ -1,0 +1,26 @@
+Contour CAD 0.9.1 | local build
+Use Windows x64, .NET SDK 10 and the .NET Desktop Runtime 10. Run from this directory
+dotnet publish Contour.csproj -c Release -o publish --self-contained false
+Copy the runtime folder from the extracted Contour-CAD-0.9.1-win-x64.zip into publish. Examples are copied at build time. The project automatically copies kernel.py, features.py, assembly.py, drawing.py and metal.py.
+An alternative is the embeddable distribution of CPython 3.12.10 for Windows x64 with these wheels installed into the runtime directory
+cadquery-ocp-novtk==8.0.1.1.0 cadquery-ocp-proxy==8.0.1.1.0 reportlab==4.4.9 pillow==13.0.0 charset-normalizer==3.5.2
+The drawing module reads the standard Windows Arial font. Read Components.txt in the Windows distribution.
+
+Run from a writable location
+dotnet publish/Contour.dll --test
+dotnet publish/Contour.dll --test --mechanical
+dotnet publish/Contour.dll --test --metal
+dotnet publish/Contour.dll --test --cam
+dotnet publish/Contour.dll --test --print
+dotnet publish/Contour.dll --test --updates
+Optional network test after publishing a release (downloads and extracts the latest ZIP into a new test folder)
+dotnet publish/Contour.dll --test --live-update
+publish/runtime/python.exe -B nc_review.py publish/Examples/CAM-Simulation/VirtualPlate.nc
+publish/runtime/python.exe -B kernel_checks.py
+
+Each .NET run creates a separate ContourTests-* directory containing report.txt, screenshots and example projects. The assembly workbench transforms a copy of the exact source solids in OCCT for export, collision tests and projections. Preview geometry uses the same transforms in WPF. The design viewport edits the source bodies. Never overwrite the source project with an older Contour version.
+
+
+
+Optional slicer integration check. Export each generated Cube20.stl and Cube20.3mf from Bambu Studio as Reviewed-stl.3mf and Reviewed-3mf.3mf. Set CONTOUR_SLICER_CHECK to the absolute directory containing those files before running the print tests. Contour reads them and checks volume and dimensions. No printer connection is needed.
+
