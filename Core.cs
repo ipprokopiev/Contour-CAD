@@ -35,7 +35,7 @@ partial class Studio : Window
         PreviewKeyDown += (_, e) => { if (!busy) Guard(() => KeyPress(e)); };
         Refresh();
     }
-    void Caption() => Title = "Contour CAD   0.9.6     /     " + (name == "" ? L("Без име", "Untitled") : name) + (Dirty ? "   *" : "");
+    void Caption() => Title = "Contour CAD   0.9.7     /     " + (name == "" ? L("Без име", "Untitled") : name) + (Dirty ? "   *" : "");
     internal Exception testFailure;
     internal bool testing;
     internal bool Busy => busy;
@@ -180,6 +180,15 @@ partial class Studio : Window
                 studio.Welcome(true);
             }
         }
-        return app.Run(studio);
+        if (!File.Exists(Path.Combine(AppContext.BaseDirectory, "Contour.install"))) return app.Run(studio);
+        using (var running = new Mutex(false, AutomaticUpdates.AppMutex))
+        {
+            studio.updates = new AutomaticUpdates();
+            studio.Loaded += (_, _) => studio.StartUpdates();
+            studio.Closed += (_, _) => studio.updates.Stop();
+            app.Run(studio);
+        }
+        studio.updates.ApplyAfterExit();
+        return 0;
     }
 }

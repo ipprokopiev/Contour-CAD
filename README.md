@@ -1,8 +1,8 @@
 # Contour CAD
 
-**Windows x64 · Български / English · 0.9.6**
+**Windows x64 · Български / English · 0.9.7**
 
-[Изтегляне за Windows / Download for Windows](https://github.com/ipprokopiev/Contour-CAD/releases/latest) · [Ръководство](Readme-BG.txt) · [Build and tests](Build.txt) · [Components](Components.txt)
+[Инсталатор за Windows x64 / Windows setup](https://github.com/ipprokopiev/Contour-CAD/releases/download/v0.9.7/Contour-CAD-0.9.7-Setup-x64.exe) · [Всички пакети / Releases](https://github.com/ipprokopiev/Contour-CAD/releases/latest) · [Ръководство](Readme-BG.txt) · [Build and tests](Build.txt) · [Components](Components.txt)
 
 Contour CAD е настолно приложение за параметрично 3D моделиране, технически чертежи, сглобки и подготовка за 3D печат. Проектите се съхраняват локално.
 
@@ -48,18 +48,18 @@ Select a closed sketch profile and press **E**. Drag an axis in the lower left t
 
 ## Първи стъпки
 
-1. Инсталирайте [.NET Desktop Runtime 10 за Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0), ако липсва.
-2. От **Releases** изтеглете пакета с име, завършващо на `-win-x64.zip`. Извлечете цялата папка и отворете `Contour.exe`.
-3. Изберете **Примери → 3D печат · Монтажен комплект → 3D ПЕЧАТ**. Записвайте промените си в собствена папка извън програмата.
-4. Изберете **↓ Обновления** за проверка на нова версия. При налично издание изберете **Изтегли и инсталирай** и посочете папка. Отворете новото копие чрез **Стартирай**.
+1. Изтеглете **Contour-CAD-0.9.7-Setup-x64.exe** и изберете език. Инсталаторът включва .NET, Python и Open CASCADE. Инсталира за текущия потребител и добавя пряк път в меню „Старт“.
+2. Отворете Contour CAD от „Старт“. Изберете пример или въведете име за нов проект. Запазвайте проектите си в собствена папка извън програмата.
+3. Автоматичното обновяване е включено по подразбиране. Можете да го изключите при инсталация или от **Обновления**. Програмата проверява GitHub при стартиране. Ако има нова версия, тя се изтегля във фонов режим и се инсталира при нормално затваряне на последния прозорец. Изчакайте инсталаторът да приключи преди ново стартиране.
+4. Ако ползвате предишен ZIP, стартирайте инсталатора веднъж, за да преминете към автоматично обновяване. Преносимият ZIP остава с ръчна проверка и изисква .NET Desktop Runtime 10 x64.
 
 ## English
 
 Contour CAD is an experimental desktop CAD application with a C# WPF interface and a local Python process using Open CASCADE. Tools include constrained sketches, solid features, assemblies, drawings, sheet metal, frames, CAM simulation and mesh preparation. Open a sample under **Examples** and select **English** in the top bar to switch languages.
 
-Install .NET Desktop Runtime 10 x64. Extract the entire `-win-x64.zip` asset from [Releases](https://github.com/ipprokopiev/Contour-CAD/releases/latest) and run `Contour.exe`. The source archives do not include the Python runtime.
+Use **Setup-x64.exe** for a per-user installation with .NET included. Launch Contour CAD from Start. On startup the installed app checks the latest stable GitHub release, downloads a newer installer in the background and applies it after normal exit. Disable this during setup or in **Updates**. The app does not upload project data. Removing the app from Windows settings leaves user projects alone.
 
-**Updates** checks the latest stable release on demand. The application contacts GitHub without uploading your designs. It checks the asset size, GitHub SHA-256 digest and assembly version before placing a new copy in a separate directory. Launching the new copy is optional. Existing folders and shortcuts stay unchanged. The package is unsigned. The checksum relies on the same GitHub account as the package.
+The updater checks file size, SHA-256, version and a detached ECDSA signature with an embedded public key. The installer has no Windows Authenticode certificate, so Windows may display an unknown publisher warning. Only use the official release. The portable ZIP needs .NET Desktop Runtime 10 x64 and keeps the separate manual updater. Run setup once to switch from portable to installed mode.
 
 **CAM е само за симулация. Не зареждайте примерния NC файл на машина.** CAM is for software simulation only. Do not run example NC files on equipment. Inspect exported meshes and sliced layers before printing.
 

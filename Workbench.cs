@@ -17,7 +17,7 @@ class Workbench : Window
     protected void Docked(UIElement child, Dock side) { DockPanel.SetDock(child, side); root.Children.Add(child); }
     protected Workbench(Studio studio, string title)
     {
-        app = studio; Title = "Contour CAD   0.9.6    /    " + title;
+        app = studio; Title = "Contour CAD   0.9.7    /    " + title;
         Width = Math.Min(1380, SystemParameters.WorkArea.Width); Height = Math.Min(880, SystemParameters.WorkArea.Height);
         MinWidth = 950; MinHeight = 590; WindowStartupLocation = WindowStartupLocation.CenterOwner;
         app.StyleWindow(this); Content = root; root.Background = Background = app.Soft; FontSize = 13;

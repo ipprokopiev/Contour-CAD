@@ -5,20 +5,20 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 
 // Release contract: a stable vX.Y.Z tag, a matching ZIP and GitHub's SHA-256 digest.
-record Release(Version Version, long Bytes, string Digest)
+partial record Release(Version Version, long Bytes, string Digest, bool Setup = false)
 {
     internal const string Repo = "ipprokopiev/Contour-CAD";
     internal const string Page = "https://github.com/" + Repo + "/releases/latest";
     internal static readonly Version Installed = new(typeof(Release).Assembly.GetName().Version.ToString(3));
     internal string Folder => "Contour-" + Version;
-    internal string Asset => $"Contour-CAD-{Version}-win-x64.zip";
+    internal string Asset => Setup ? $"Contour-CAD-{Version}-Setup-x64.exe" : $"Contour-CAD-{Version}-win-x64.zip";
     internal string Url => $"https://github.com/{Repo}/releases/download/v{Version}/{Asset}";
     static readonly HttpClient Client = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
     {
         MaxResponseContentBufferSize = 1024 * 1024,
         DefaultRequestHeaders = { { "User-Agent", "Contour-CAD/" + Installed } }
     };
-    internal static Release Parse(string json)
+    internal static Release Parse(string json, bool setup = false)
     {
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
@@ -26,7 +26,7 @@ record Release(Version Version, long Bytes, string Digest)
         if (root.GetProperty("prerelease").GetBoolean() || root.GetProperty("draft").GetBoolean() ||
            tag == null || !Regex.IsMatch(tag, @"^v[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}\z") ||
            !Version.TryParse(tag[1..], out var v) || tag != "v" + v) throw new InvalidDataException("Release tag");
-        var release = new Release(v, 0, null);
+        var release = new Release(v, 0, null, setup);
         var assets = root.GetProperty("assets").EnumerateArray().Where(a => a.GetProperty("name").GetString() == release.Asset).ToArray();
         if (assets.Length != 1) throw new InvalidDataException(release.Asset);
         var a = assets[0]; long size = a.GetProperty("size").GetInt64();
@@ -36,15 +36,15 @@ record Release(Version Version, long Bytes, string Digest)
             throw new InvalidDataException("Release URL / size / SHA-256");
         return release with { Bytes = size, Digest = hash[7..] };
     }
-    internal static async Task<Release> Latest(CancellationToken ct)
+    internal static async Task<Release> Latest(CancellationToken ct, bool setup = false)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(25));
-        return Parse(await Client.GetStringAsync("https://api.github.com/repos/" + Repo + "/releases/latest", timeout.Token).ConfigureAwait(false));
+        return Parse(await Client.GetStringAsync("https://api.github.com/repos/" + Repo + "/releases/latest", timeout.Token).ConfigureAwait(false), setup);
     }
-    async Task<HttpResponseMessage> Download(CancellationToken ct)
+    async Task<HttpResponseMessage> Download(CancellationToken ct, bool signature = false)
     {
-        var next = new Uri(Url);
+        var next = new Uri(signature ? Url + ".sig" : Url);
         for (int i = 0; i < 4; i++)
         {
             var response = await Client.GetAsync(next, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
@@ -62,6 +62,7 @@ record Release(Version Version, long Bytes, string Digest)
     }
     internal async Task<string> Install(string parent, IProgress<int> progress, CancellationToken ct)
     {
+        if (Setup) throw new InvalidOperationException();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromMinutes(15));
         using var response = await Download(timeout.Token).ConfigureAwait(false);

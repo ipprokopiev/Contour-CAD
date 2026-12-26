@@ -15,5 +15,6 @@ __pycache__/
 .env
 .env.*
 *.pem
+!installer/update-public.pem
 *.pfx
 *.key

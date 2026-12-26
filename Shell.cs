@@ -218,7 +218,8 @@ partial class Studio
         var redo = Btn(top, "\uE7A6", () => History(true), tip: L("Възстанови", "Redo") + "   Ctrl + Y"); redo.IsEnabled = future.Count != 0;
         foreach (var control in new[] { undo, redo }) { control.FontFamily = new FontFamily("Segoe MDL2 Assets"); control.FontSize = 15; Accessible(control, (string)control.ToolTip); }
         Btn(optionsBar, L("Примери  ▾", "Examples  ▾"), Examples);
-        Btn(optionsBar, L("↓  Обновления", "↓  Updates"), ShowUpdates, tip: L("Провери за нова версия в GitHub", "Check GitHub for a new version"));
+        updateButton = Btn(optionsBar, L("↓  Обновления", "↓  Updates"), ShowUpdates, tip: L("Провери за нова версия в GitHub", "Check GitHub for a new version"));
+        UpdateBadge();
         Btn(optionsBar, en ? "Български" : "English", () => { en = !en; if (model) ShowScene(false); else Refresh(); });
         Btn(optionsBar, dark ? L("☀  Светла", "☀  Light") : L("◐  Тъмна", "◐  Dark"), () => { dark = !dark; if (model) ShowScene(false); else Refresh(); });
         var document = Label(headerBar, (name == "" ? L("Без име", "Untitled") : name) + (Dirty ? "   *" : ""), true);

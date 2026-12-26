@@ -1,4 +1,5 @@
-Contour CAD 0.9.6 • Windows x64
+Contour CAD 0.9.7 • Windows x64
+The Windows setup includes the .NET 10 desktop runtime. See notices/dotnet and notices/desktop for license and third-party notices. The setup was built with Inno Setup by Jordan Russell and Martijn Laan (https://jrsoftware.org/).
 The application uses Open CASCADE Technology (OCCT), copyright Open CASCADE SAS and other contributors, under GNU LGPL 2.1 with the Open CASCADE exception. See runtime/LICENSE_LGPL_21.txt and runtime/OCCT_LGPL_EXCEPTION.txt.
 OCCT sources: https://github.com/Open-Cascade-SAS/OCCT
 The native libraries are dynamically loaded from runtime/cadquery_ocp_novtk.libs and may be replaced by a compatible build. The separate Python process communicates via JSON.

@@ -6,6 +6,7 @@ partial class Studio
     void ShowUpdates()
     {
         if (busy) return;
+        if (updates != null) { InstalledUpdates(); return; }
         var panel = new StackPanel { Margin = new Thickness(24) };
         var dialog = new Window
         {
