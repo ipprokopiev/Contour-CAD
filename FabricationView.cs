@@ -27,11 +27,25 @@ partial class MetalWindow
             Tool(nav, name, () => { if (flat) { Run("view", false); } yaw = a; pitch = b; FitModel(); });
         Tool(nav, T("Побери", "Fit"), () => { if (flat) DrawFlat(); else FitModel(); });
         host.Children.Add(nav);
-        PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && (placing || bendMode)) { EndPlacement(); status.Text = T("Разгъвка", "Flat pattern"); e.Handled = true; } };
+        PreviewKeyDown += (_, e) => { if(e.Key==Key.Escape && picking>=0 && measured is { } old){MeasureCut(old.center,old.skip);pinnedCut=true;e.Handled=true;return;} if(e.Key==Key.Escape && pinnedCut && distanceInput==null){ClearDistances();e.Handled=true;return;} if (e.Key == Key.Escape && (placing || bendMode)) { EndPlacement(); status.Text = T("Разгъвка", "Flat pattern"); e.Handled = true; } };
         Point prev = default;
         host.MouseDown += (_, e) =>
         {
             if (cube.IsMouseOver || nav.IsMouseOver || Mouse.Captured is System.Windows.Controls.Primitives.Thumb) return;
+            if(picking>=0 && e.ChangedButton==MouseButton.Left){PickAt(e.GetPosition(blank));e.Handled=true;return;}
+            if(distances.IsMouseOver)return;
+            if(!frame && flat && PaletteClick(e)){e.Handled=true;return;}
+            if(flat && !running && e.ChangedButton==MouseButton.Left)
+            {
+                if(distanceInput!=null)ClearDistances();
+                if(HoverCut(e.GetPosition(blank)))
+                {
+                    PaletteState(0); pinnedCut=true; placing=false; StopBend(); guide.Data=null; host.Cursor=null;
+                    status.Text=T("X или Y за преместване · ▾ за избор на ориентир · Esc за отказ","Click X or Y to move · Esc to deselect");
+                    e.Handled=true;return;
+                }
+                ClearDistances();
+            }
             if (bendMode && flat && e.ChangedButton == MouseButton.Left) { StartBend(e.GetPosition(blank)); e.Handled = true; return; }
             if (placing && flat && e.ChangedButton is MouseButton.Left or MouseButton.Right) { PlaceHole(e.GetPosition(blank), e.ChangedButton == MouseButton.Right); e.Handled = true; return; }
             displayEdges.Restore(); prev = e.GetPosition(host); host.CaptureMouse();
@@ -43,13 +57,19 @@ partial class MetalWindow
             host.ReleaseMouseCapture();
         };
         host.LostMouseCapture += (_, _) => { dragBend = false; if (bendMode) guide.Data = null; };
-        host.MouseLeave += (_, _) => { if(rejectedPosition==null) guide.Data=null; };
+        host.MouseLeave += (_, _) => { if(!pinnedCut)ClearDistances(); if(rejectedPosition==null) guide.Data=null; };
         host.MouseMove += (_, e) =>
         {
-            if (dragBend) { TraceBend(e.GetPosition(blank)); return; }
+            if(!frame && flat && PaletteMove(e.GetPosition(blank)))return;
+            if(flat && !running && !host.IsMouseCaptured)
+            {
+                if(pinnedCut || distances.IsMouseOver)return;
+                if(HoverCut(e.GetPosition(blank))){guide.Data=null;return;}
+            }
+            if (dragBend) { ClearDistances(); TraceBend(e.GetPosition(blank)); return; }
             if (placing && flat && !running && !host.IsMouseCaptured)
             {
-                if (nav.IsMouseOver) guide.Data = null; else PreviewShape(e.GetPosition(blank));
+                if (nav.IsMouseOver) { ClearDistances(); guide.Data = null; } else PreviewShape(e.GetPosition(blank));
             }
             if (!host.IsMouseCaptured) return;
             var now = e.GetPosition(host); var d = now - prev; prev = now;
@@ -66,11 +86,13 @@ partial class MetalWindow
         };
         host.MouseWheel += (_, e) =>
         {
+            if(distanceInput!=null || picking>=0)return;
             double k = Math.Pow(1.13, e.Delta / 120.0);
             if (flat)
             {
                 var p = e.GetPosition(flatView); var m = sheetTransform.Matrix;
                 if (m.M11 * k > .25 && m.M11 * k < 15) { m.ScaleAtPrepend(k, k, p.X, p.Y); sheetTransform.Matrix = m; }
+                if(measured is { } value) { bool keep=pinnedCut;MeasureCut(value.center,value.skip);pinnedCut=keep; }
             }
             else { displayEdges.Navigate(true); cam.Width = Math.Clamp(cam.Width / k, .01, 1e7); PositionLips(); }
         };
@@ -152,19 +174,30 @@ partial class MetalWindow
             if (dash) line.StrokeDashArray = new DoubleCollection { 7, 3 }; blank.Children.Add(line);
         }
         var shape = new Polygon { Fill = Paint(app.dark ? "#ACCDE4" : "#FAFCFF"), Stroke = Paint("#245574"), StrokeThickness = 2.4 };
-        foreach (var point in last.Outline) shape.Points.Add(P(point[0], point[1])); blank.Children.Add(shape);
+        foreach (var point in last.FlatPaths?[0] ?? last.Outline) shape.Points.Add(P(point[0], point[1])); blank.Children.Add(shape);
         foreach (var hole in Spec.Holes)
         {
             var center = P(hole[0], hole[1]); double d = hole[2] * scale;
             var e = new Ellipse { Width = d, Height = d, Fill = Paint(app.dark ? "#263D50" : "#DBE7F1"), Stroke = Paint("#245574"), StrokeThickness = 2 };
             Canvas.SetLeft(e, center.X - d / 2); Canvas.SetTop(e, center.Y - d / 2); blank.Children.Add(e);
         }
-        foreach (var cut in Spec.Slots.Concat(Spec.Windows))
+        foreach (var cut in Spec.Slots)
         {
             var center = P(cut[0], cut[1]); double cw = cut[2] * scale, ch = cut[3] * scale;
             double radius = Spec.Slots.Contains(cut) ? Math.Min(cw, ch) / 2 : 0;
             var box = new System.Windows.Shapes.Rectangle { Width = cw, Height = ch, RadiusX = radius, RadiusY = radius, Fill = Paint(app.dark ? "#263D50" : "#DBE7F1"), Stroke = Paint("#245574"), StrokeThickness = 1.6 };
             Canvas.SetLeft(box, center.X - cw / 2); Canvas.SetTop(box, center.Y - ch / 2); blank.Children.Add(box);
+        }
+        foreach(var path in last.FlatPaths?.Skip(1) ?? [])
+        {
+            var poly=new Polygon { Fill=Paint(app.dark?"#263D50":"#DBE7F1"),Stroke=Paint("#245574"),StrokeThickness=1.6 };
+            foreach(var pt in path)poly.Points.Add(P(pt[0],pt[1]));
+            blank.Children.Add(poly);
+        }
+        foreach(var mark in Spec.Marks)
+        {
+            var a=P(mark[0],mark[1]);var end=P(mark[2],mark[3]);
+            Stroke(a.X,a.Y,end.X,end.Y,Paint("#07866D"));
         }
         double prev = -100;
         foreach (var v in last.Bends)
@@ -181,12 +214,14 @@ partial class MetalWindow
         Text(Num(last.Length) + " mm", 420, b + 58, ink); Text(Num(SheetWidth), l - 38, b - h / 2, ink, 15);
         guide.Data = null; blank.Children.Add(guide);
         Grips();
+        ClearDistances(); blank.Children.Add(distances);
     }
     internal void ShowResult(Result data, bool unfolded)
     {
         last = data; flat = unfolded; summary.Children.Clear();
         scene.Visibility = cube.Visibility = flat ? Visibility.Collapsed : Visibility.Visible;
         flatView.Visibility = flat ? Visibility.Visible : Visibility.Collapsed;
+        if(!frame) RefreshElements();
         BuildLips();
         if (flat) DrawFlat(); else DrawSolid();
         void Head(string s) => Heading(s, summary);

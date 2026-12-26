@@ -1,4 +1,4 @@
-class Board : FrameworkElement
+partial class Board : FrameworkElement
 {
     readonly Studio ui;
     Sketch Doc => ui.doc;
@@ -33,6 +33,7 @@ class Board : FrameworkElement
     }
     public void Reset(ShapeType? tool = null)
     {
+        ClearInput(); DimensionMode=false;
         start = null; preview = null; drag = null; pan = false; magnet = false; Tool = tool;
         if (IsMouseCaptured) ReleaseMouseCapture();
         Cursor = tool == null ? Cursors.Arrow : Cursors.Cross;
@@ -50,8 +51,8 @@ class Board : FrameworkElement
         MouseDown += (_, e) =>
         {
             Focus(); var p = e.GetPosition(this);
-            if (e.ChangedButton == MouseButton.Right) { if (Tool != null) ui.SetTool(null); else ui.SketchMenu(); return; }
-            if (e.ChangedButton == MouseButton.Middle) { pan = true; last = p; CaptureMouse(); return; }
+            if (e.ChangedButton == MouseButton.Right) { if (Tool != null || DimensionMode) ui.SetTool(null); else ui.SketchMenu(); return; }
+            if (e.ChangedButton == MouseButton.Middle) { if(ui.Only2D && e.ClickCount==2){Fit();return;} pan = true; last = p; CaptureMouse(); return; }
             if (e.ChangedButton == MouseButton.Left && !pan) Down(p);
         };
         MouseMove += (_, e) => Move(e.GetPosition(this));
@@ -66,7 +67,7 @@ class Board : FrameworkElement
     Point Locate(Point pt)
     {
         var raw = World(pt); magnet = false;
-        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Alt)) return raw;
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Alt) || (ui.Only2D && (!Snap || Keyboard.Modifiers.HasFlag(ModifierKeys.Control)))) return raw;
         var best = 10 / Scale;
         var result = raw;
         void Consider(Point q)
@@ -79,6 +80,18 @@ class Board : FrameworkElement
         {
             if (drag != null && i == ui.selected) continue;
             var e = Doc.Items[i]; Consider(e.A); Consider(e.B);
+            if(ui.Only2D)
+            {
+                var mid=e.A+e.Delta*.5;
+                if(e.Type==ShapeType.Line) Consider(mid);
+                else
+                {
+                    if(e.Type==ShapeType.Circle)mid=e.A;
+                    var bounds=e.Bounds;
+                    Consider(new Point(mid.X,bounds.Top));Consider(new Point(mid.X,bounds.Bottom));
+                    Consider(new Point(bounds.Left,mid.Y));Consider(new Point(bounds.Right,mid.Y));
+                }
+            }
             if (e.Type == ShapeType.Rectangle) { Consider(new(e.A.X, e.B.Y)); Consider(new(e.B.X, e.A.Y)); }
         }
         if (!magnet && Snap)
@@ -121,7 +134,7 @@ class Board : FrameworkElement
             if (Tool == ShapeType.Rectangle) e = e with { Constraint = Rule.Square };
             if (Tool == ShapeType.Line) e = e with { Constraint = Math.Abs(e.Delta.X) > Math.Abs(e.Delta.Y) ? Rule.Horizontal : Rule.Vertical };
         }
-        return e.Adjust(b);
+        return ui.Only2D ? Sized(e.Adjust(b)) : e.Adjust(b);
     }
     public void Down(Point p)
     {
@@ -131,6 +144,7 @@ class Board : FrameworkElement
             if (start == null) { start = mouse; preview = null; InvalidateVisual(); return; }
             var e = Candidate(start.Value, mouse);
             if (!e.Valid() || Doc.Items.Length >= 1000) { ui.Warn(); return; }
+            ClearInput();
             start = Tool == ShapeType.Line && !Doc.Items.Any(q => q.Type == ShapeType.Line && (q.A == e.B || q.B == e.B)) ? e.B : null;
             if (start == null) Reset();
             preview = null; ui.Commit(Doc.Add(e), Doc.Items.Length); return;
@@ -141,6 +155,13 @@ class Board : FrameworkElement
                 ui.Dimension(label.index, label.second); return;
             }
         var hit = Hit(p); handle = hit.Item2;
+        if(DimensionMode)
+        {
+            if(hit.Item1<0)return;
+            var target=Doc.Items[hit.Item1]; var box=target.Bounds; var pt=World(p);
+            bool vertical=target.Type==ShapeType.Rectangle && Math.Min(Math.Abs(pt.X-box.Left),Math.Abs(pt.X-box.Right))<Math.Min(Math.Abs(pt.Y-box.Top),Math.Abs(pt.Y-box.Bottom));
+            ui.Dimension(hit.Item1,vertical);return;
+        }
         ui.SelectItem(hit.Item1);
         if (ui.selected >= 0)
         {
@@ -189,7 +210,7 @@ class Board : FrameworkElement
             dc.DrawText(t, p);
         }
         var o = Screen(new());
-        for (int level = 0; level < 2; level++)
+        if (!ui.Only2D || ShowGrid) for (int level = 0; level < 2; level++)
         {
             var color = Studio.B(ui.dark ? (level == 0 ? "#232732" : "#323946") : level == 0 ? "#F0F3F8" : "#DCE4EF");
             double gap = Scale * Step / (level == 0 ? 5 : 1);
@@ -261,6 +282,11 @@ class Board : FrameworkElement
         }
         for (int i = 0; i < Doc.Items.Length; i++) Draw(Doc.Items[i], i == ui.selected, false, i);
         if (preview != null) Draw(preview, true, true);
+        if(ui.Only2D && start!=null && preview!=null)
+        {
+            var pos=Screen(mouse);
+            Text(new Point(Math.Clamp(pos.X+18,5,Math.Max(5,W-246)),Math.Clamp(pos.Y+20,6,Math.Max(6,H-26))),InputLabel(preview),accent,true);
+        }
         if (start is Point s) dc.DrawEllipse(accent, null, Screen(s), 4, 4);
         if (Tool != null || drag != null)
         {

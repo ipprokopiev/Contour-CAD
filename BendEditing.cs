@@ -74,6 +74,7 @@ partial class MetalWindow
     }
     void ArmBend()
     {
+        PaletteState(2);
         bendMode = true;
         host.Cursor = Cursors.Cross;
         status.Text = T("Влачете върху листа или хванете сгъвка. Esc за край.", "Drag on the sheet or grab a bend. Esc to finish.");

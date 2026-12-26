@@ -93,11 +93,32 @@ static partial class Tests
                 if (kind == NewKind.Part) Check(loaded[0].Sketch.Outline(0).Length == 4);
                 if (kind == NewKind.Sheet || kind == NewKind.Frame) Check(loaded[0].Bodies.Length > 0);
                 if (kind == NewKind.Sketch) Check(loaded[0].Sketch.Plane == Plane.XZ);
+                Check(loaded[0].Sketch.SketchOnly==(kind==NewKind.Sketch));
                 dialog.ValidateName(); Check(!dialog.create.IsEnabled);
                 var before = File.ReadAllBytes(path);
                 try { ui.CreateProject(path, kind, Plane.XY); throw new Exception("overwrite"); } catch (IOException) { }
                 Check(before.SequenceEqual(File.ReadAllBytes(path)));
             }
+            ui.LoadDoc(Sketch.Empty with {SketchOnly=true});
+            Check(ui.Only2D);
+            Render(ui,"SketchEmpty.png");
+            void Draw2D(ShapeType tool,Point p,params Key[] keys)
+            {
+                ui.SetTool(tool);ui.board.Down(ui.board.Screen(p));
+                foreach(var key in keys)Check(ui.board.InputKey(key));
+                Check(ui.board.InputKey(Key.Enter));
+            }
+            Draw2D(ShapeType.Rectangle,new(-40,-20),Key.D8,Key.D0,Key.Tab,Key.D4,Key.D0);
+            Check(ui.doc.Items[0].Delta==new Vector(80,40));
+            Draw2D(ShapeType.Circle,new(),Key.D2,Key.D0);
+            Check(ui.doc.Items[1].Radius==10);
+            Draw2D(ShapeType.Line,new(-40,-20),Key.D2,Key.D5,Key.Tab,Key.D3,Key.D0);
+            Check(Math.Abs(ui.doc.Items[2].Delta.Y-12.5)<.001);
+            Draw2D(ShapeType.Circle,new(1,-20),Key.D5);
+            Check(ui.doc.Items.Last().A==new Point(0,-20));
+            Draw2D(ShapeType.Circle,new(0,11),Key.D4);
+            Check(ui.doc.Items.Last().A==new Point(0,10));
+            ui.SetTool(null);Render(ui,"SketchOnly.png");
             var sketch = Sketch.Empty.Add(new(ShapeType.Rectangle, new(-40, -20), new(40, 20)))
                 .Add(new(ShapeType.Circle, new(), new(12, 0)));
             var first = Path.Combine(root, "Планка.contour9");

@@ -17,6 +17,9 @@ record MetalSpec
     public double[] Lips { get; init; } = new double[4];
     public double[][] Flanges { get; init; } = [];
     public double[][] Slots { get; init; } = [];
+    public double[][] Polygons { get; init; } = [];
+    public double[][] Marks { get; init; } = [];
+    public double[][] Corners { get; init; } = [];
     public double[][] Windows { get; init; } = [];
     public double Density { get; init; } = 7.85;
     [System.Text.Json.Serialization.JsonIgnore]
@@ -142,9 +145,6 @@ partial class MetalWindow : Workbench
             removeButton = IconButton("Delete", T("Премахни", "Remove"), RemoveRun);
             Icon("SheetMetal", T("Сгъни", "Refold"), () => { Run("view", false); });
             Icon("Sketch", T("Разгъвка", "Flat pattern"), () => { Run("view", true); });
-            Icon("Hole", T("Отвор", "Hole"), () => StartShape(0));
-            Icon("Slot", T("Прорез", "Slot"), () => StartShape(1));
-            Icon("Cut", T("Прозорец", "Window"), () => StartShape(2));
             Icon("Export", "DXF  1:1", () => Run("dxf"));
         }
         else
@@ -160,14 +160,15 @@ partial class MetalWindow : Workbench
         Icon("Export", "STEP", () => Run("step"));
         if (!frame) Icon("Dim", T("Сгъвки CSV", "Bends CSV"), () => Run("csv"));
         Docked(new Border { Background = PanelColor, Child = ribbon, BorderBrush = app.Line, BorderThickness = new Thickness(0, 0, 0, 1) }, Dock.Top);
-        Docked(new ScrollViewer { Content = summary, Width = 215, Background = PanelColor, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, Dock.Left);
-        InitScene(); Inputs(Spec); Loaded += (_, _) => { if (!frame && edit < 0) Run("bend", true); else Run("view"); };
+        if(!frame) InitSheetPalette();
+        else Docked(new ScrollViewer { Content = summary, Width = 215, Background = PanelColor, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, Dock.Left);
+        InitScene(); Inputs(Spec); Loaded += (_, _) => { if (!frame) Run("view",true); else Run("view"); };
     }
     void Preset(MetalSpec spec)
     {
         EndPlacement();
         autoEdge = !frame && (spec.IsTray || spec.Angles.Length == 0);
-        Compute(Request(spec), res => { Remember(spec); Spec = spec; Inputs(spec); ShowResult(res, !frame && !spec.IsTray && spec.Angles.Length == 0); if (flat) ArmBend(); });
+        Compute(Request(spec), res => { Remember(spec); Spec = spec; Inputs(spec); ShowResult(res, !frame && !spec.IsTray && spec.Angles.Length == 0); if (flat) PaletteState(0); });
     }
     void Mark() { EndPlacement(); status.Text = T("Променени настройки   ·   Натиснете „Обнови модела“ или Enter.", "Settings changed   ·   Select Update model or press Enter."); }
     StackPanel Row(Panel parent)
@@ -284,6 +285,7 @@ partial class MetalWindow : Workbench
                 Table = Rows("table", 2),
                 Holes = Rows("holes", 3),
                 Slots = Rows("slots", 4),
+                Polygons = Spec.Polygons, Marks = Spec.Marks, Corners = Spec.Corners,
                 Windows = Rows("windows", 4)
             };
         }

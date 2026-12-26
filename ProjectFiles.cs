@@ -92,7 +92,7 @@ partial class Studio
     {
         if (!string.Equals(Path.GetFileName(path), ProjectFiles.FileTitle(Path.GetFileName(path)), StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("File name");
-        var sketch = Sketch.Empty with { Plane = plane };
+        var sketch = Sketch.Empty with { Plane = plane, SketchOnly = kind==NewKind.Sketch };
         if (kind == NewKind.Part) sketch = sketch.Add(new(ShapeType.Rectangle, new(-30, -20), new(30, 20))) with { Height = 20 };
         Frame first = new(sketch, [], "Start", -1, Design.Empty);
         if (kind is NewKind.Sheet or NewKind.Frame)

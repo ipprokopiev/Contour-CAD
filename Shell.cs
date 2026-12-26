@@ -127,7 +127,7 @@ partial class Studio
             foreach (var v in design.Variables) Row($"{v.Name}   {env.Display(v):G6} " + (v.Unit == "1" ? "" : v.Unit), "Parameters", () => ParametersDialog(), false);
             if (design.Variables.Length == 0) Row(L("Добави параметър", "Add parameter"), "Parameters", () => ParametersDialog(), false);
         }
-        Btn(tree, (showParts ? "▾   " : "▸   ") + L("Тела", "Bodies") + "   (" + bodies.Length + ")", () => { showParts = !showParts; Refresh(); }).HorizontalContentAlignment = HorizontalAlignment.Left;
+        if(!Only2D) Btn(tree, (showParts ? "▾   " : "▸   ") + L("Тела", "Bodies") + "   (" + bodies.Length + ")", () => { showParts = !showParts; Refresh(); }).HorizontalContentAlignment = HorizontalAlignment.Left;
         if (showParts) for (int i = 0; i < bodies.Length; i++)
             {
                 int k = i;
@@ -158,7 +158,7 @@ partial class Studio
                 int k = i;
                 var menu = new ContextMenu();
                 Item(menu, Tr("Edit"), () => SelectItem(k));
-                Item(menu, Tr("Extrude"), () => { SelectItem(k); ShowModel(); });
+                if(!Only2D) Item(menu, Tr("Extrude"), () => { SelectItem(k); ShowModel(); });
                 Item(menu, Tr("Delete"), () => { SelectItem(k); Delete(); });
                 Row(Kind(doc.Items[k].Type) + " " + (k + 1), doc.Items[k].Type.ToString(), () => SelectItem(k), !model && selected == i, menu);
             }
@@ -172,7 +172,7 @@ partial class Studio
     {
         var m = new ContextMenu();
         Item(m, L("Избор", "Select"), () => SetTool(null));
-        if (selected >= 0) { Item(m, Tr("Extrude"), ShowModel); Item(m, Tr("Delete"), Delete); }
+        if (selected >= 0) { if(!Only2D) Item(m, Tr("Extrude"), ShowModel); else Item(m,L("Размер","Dimension"),StartDimension); Item(m, Tr("Delete"), Delete); }
         foreach (var t in Enum.GetValues<ShapeType>()) Item(m, Kind(t), () => SetTool(t));
         Item(m, L("Побери", "Fit"), board.Fit); m.IsOpen = true;
     }
@@ -190,6 +190,8 @@ partial class Studio
         Item(m, L("Износ STL", "Export STL"), () => Export(false)); m.IsOpen = true;
     }
     string Hint() => command == "Extrude" ? L("Влачете стрелка   •   Десен бутон за въртене   •   Enter за прилагане   •   Esc за отказ", "Drag an arrow   •   Right drag to orbit   •   Enter to apply   •   Esc to cancel") : model ? L("Влачене за въртене   •   Среден бутон за преместване   •   Ctrl за няколко ръба", "Drag to orbit   •   Middle mouse to pan   •   Ctrl for multiple edges") :
+        Only2D ? board.DimensionMode ? L("Посочете линия, страна или окръжност","Pick a line, side or circle") :
+        L("L линия · R правоъгълник · C окръжност · D размер · Tab следващ размер · Esc отказ","L line · R rectangle · C circle · D dimension · Tab next value · Esc cancel") :
         board.Tool == null ? L("Избор   •   D за размер   •   E за изтегляне", "Select   •   D for dimension   •   E to extrude") :
         Kind(board.Tool.Value) + L("   •   Esc за избор", "   •   Esc to select");
     public void Position(Point p, double step)
@@ -217,7 +219,7 @@ partial class Studio
         var undo = Btn(top, "\uE7A7", () => History(false), tip: L("Отмени", "Undo") + "   Ctrl + Z"); undo.IsEnabled = past.Count != 0;
         var redo = Btn(top, "\uE7A6", () => History(true), tip: L("Възстанови", "Redo") + "   Ctrl + Y"); redo.IsEnabled = future.Count != 0;
         foreach (var control in new[] { undo, redo }) { control.FontFamily = new FontFamily("Segoe MDL2 Assets"); control.FontSize = 15; Accessible(control, (string)control.ToolTip); }
-        Btn(optionsBar, L("Примери  ▾", "Examples  ▾"), Examples);
+        if(!Only2D) Btn(optionsBar, L("Примери  ▾", "Examples  ▾"), Examples);
         updateButton = Btn(optionsBar, L("↓  Обновления", "↓  Updates"), ShowUpdates, tip: L("Провери за нова версия в GitHub", "Check GitHub for a new version"));
         UpdateBadge();
         Btn(optionsBar, en ? "Български" : "English", () => { en = !en; if (model) ShowScene(false); else Refresh(); });

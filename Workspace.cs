@@ -1,5 +1,6 @@
 partial class Studio
 {
+    internal bool Only2D => doc.SketchOnly && bodies.Length==0 && !model;
     bool extras;
     bool grid = true;
     void Switch(bool scene)
@@ -20,6 +21,9 @@ partial class Studio
             b.Margin = new Thickness(1, 4, 1, 4); b.Padding = new Thickness(8, 5, 8, 5);
             if (on) { b.BorderBrush = Line; b.BorderThickness = new Thickness(1); }
         }
+        if(Only2D) Tab(L("2D скица","2D sketch"),()=>SetTool(null),true);
+        else
+        {
         Tab(L("Тела", "Solid"), () => Switch(true), model && !extras, bodies.Length > 0 || selected >= 0);
         Tab(L("Скица", "Sketch"), () => Switch(false), !model && !extras);
         Tab(L("Ламарина", "Sheet metal"), () => OpenMetal(false), false);
@@ -29,6 +33,7 @@ partial class Studio
         Tab(L("3D печат", "3D print"), () => OpenPrint(), false);
         Tab(L("Чертеж", "Drawing"), OpenDrawing, false, bodies.Length > 0);
         Tab(L("Изглед и обмен", "View & exchange"), () => { extras = true; Refresh(); }, extras);
+        }
         var fx = Btn(tabs, "ƒx   " + Tr("Parameters"), () => ParametersDialog(), false, "Ctrl + P"); fx.Foreground = AccentInk; fx.FontWeight = FontWeights.SemiBold; fx.Padding = new Thickness(12, 4, 12, 4);
         if (model) Btn(tabs, L("↔   Габарити", "↔   Dimensions"), () => { measure = !measure; calculateFit = true; Orbit(); Refresh(); }, measure, "I");
         if (ActualWidth >= 1300) Label(tabs, "   " + doc.Axes + "   ·   mm");
@@ -54,7 +59,7 @@ partial class Studio
             b.IsEnabled = enable;
         }
         void Op(string op, bool enabled = true) => Tool(op, Tr(op), () => Command(op), command == op, enabled);
-        if (extras)
+        if (extras && !Only2D)
         {
             Group(L("Обмен", "Exchange"));
             Tool("Import", Tr("Import"), () => Import());
@@ -78,9 +83,19 @@ partial class Studio
             Tool("Select", L("Избор", "Select"), () => SetTool(null), board.Tool == null && command == "");
             foreach (var t in Enum.GetValues<ShapeType>()) Tool(t.ToString(), Kind(t), () => SetTool(t), board.Tool == t);
             Group(L("Зависимости", "Constraints"));
+            if(Only2D) Tool("Dim",L("Размер · D","Dimension · D"),StartDimension,board.DimensionMode);
             Op("Constraints", selected >= 0);
             Tool("Snap", L("Прихващане", "Snap"), () => { board.Snap = !board.Snap; Refresh(); }, board.Snap);
-            Tool("Dim", L("Размери", "Dimensions"), () => { board.Dimensions = !board.Dimensions; Refresh(); }, board.Dimensions);
+            Tool("Dim", Only2D ? L("Покажи размери","Show dimensions") : L("Размери", "Dimensions"), () => { board.Dimensions = !board.Dimensions; Refresh(); }, board.Dimensions);
+            if(Only2D)
+            {
+                Group(L("Промяна","Modify"));
+                Tool("Delete",Tr("Delete"),Delete,false,selected>=0);
+                Group(L("Изглед","View"));
+                Tool("Grid",L("Мрежа","Grid"),()=>{board.ShowGrid=!board.ShowGrid;Refresh();},board.ShowGrid);
+                Tool("Fit",L("Побери","Fit"),board.Fit);
+                return;
+            }
             Group(L("Създаване", "Create"));
             Tool("Extrude", Tr("Extrude"), ShowModel, command == "Extrude", selected >= 0);
             foreach (string k in new[] { "Revolve", "Sweep", "Loft" }) Op(k, selected >= 0);
@@ -137,15 +152,25 @@ partial class Studio
         else
         {
             foreach (var t in Enum.GetValues<ShapeType>()) Add(Kind(t) + "   ·   " + t, () => { extras = false; SetTool(t); });
-            if (selected >= 0) foreach (var op in new[] { "Extrude", "Revolve", "Sweep", "Loft" }) Add(Tr(op) + "   ·   " + op, () => Command(op));
+            if (!Only2D && selected >= 0) foreach (var op in new[] { "Extrude", "Revolve", "Sweep", "Loft" }) Add(Tr(op) + "   ·   " + op, () => Command(op));
             if (bodies.Length > 0) Add(L("Тела", "Solid"), () => Switch(true));
         }
+        if(Only2D)
+        {
+            Add(L("Размер · D","Dimension · D"),StartDimension);
+            Add(L("Побери · F","Fit · F"),board.Fit);
+            Add(L("Прихващане","Snap"),()=>{board.Snap=!board.Snap;Refresh();});
+            if(selected>=0) Add(Tr("Delete"),Delete);
+        }
+        else
+        {
         Add(Tr("Print"), () => OpenPrint());
         Add(Tr("CAM"), OpenCam);
         Add(Tr("SheetMetal"), () => OpenMetal(false)); Add(Tr("FrameMetal"), () => OpenMetal(true));
         Add(Tr("Import"), () => Import());
         if (bodies.Length > 0) { Add(Tr("Assembly"), OpenAssembly); Add(L("Чертеж", "Drawing"), OpenDrawing); }
         if (bodies.Length > 0) Add(L("Износ STEP", "Export STEP"), () => Export(true));
+        }
         void Filter()
         {
             list.Items.Clear();

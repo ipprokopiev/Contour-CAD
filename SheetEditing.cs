@@ -133,11 +133,12 @@ partial class MetalWindow
     }
     void BeginPlacement()
     {
+        PaletteState(new[]{1,3,4}[kind.SelectedIndex]);
         placing = true; host.Cursor = Cursors.Cross;
         status.Text = kind.SelectedItem + "   ·   " + T("Ляв клик за поставяне   /   Десен за изтриване   /   Esc за край", "Click to place   /   Right click to remove   /   Esc to finish");
     }
     readonly System.Windows.Shapes.Path guide = new() { Stroke = Paint("#006AA3"), Fill = Paint("#425FBBEF"), StrokeThickness = 1.6, IsHitTestVisible = false };
-    void EndPlacement() { StopBend(); placing = false; host.Cursor = null; guide.Data = null; }
+    void EndPlacement() { if(!frame)PaletteState(0); ClearDistances(); StopBend(); placing = false; host.Cursor = null; guide.Data = null; }
     MetalSpec Placement(Point pt)
     {
         int id = kind.SelectedIndex;
@@ -159,9 +160,10 @@ partial class MetalWindow
                 markers.Children.Add(new RectangleGeometry(new Rect(patternLeft + row[0] * patternScale - w / 2, patternBottom - row[1] * patternScale - h / 2, w, h), r, r));
             }
             guide.Data = markers;
+            MeasureCut(pt);
             status.Text = $"X {Num(pt.X)}    Y {Num(pt.Y)} mm     ·     {markers.Children.Count} × {kind.SelectedItem}     ·     " + T("Клик за поставяне   /   Esc за край", "Click to place   /   Esc to finish");
         }
-        catch (InvalidDataException ex) { guide.Data = null; status.Text = ex.Message; }
+        catch (InvalidDataException ex) { ClearDistances(); guide.Data = null; status.Text = ex.Message; }
     }
     static double[][] Group(MetalSpec spec, int id) => id switch { 0 => spec.Holes, 1 => spec.Slots, _ => spec.Windows };
     static MetalSpec ReplaceGroup(MetalSpec spec, int id, double[][] rows) => id switch { 0 => spec with { Holes = rows }, 1 => spec with { Slots = rows }, _ => spec with { Windows = rows } };
@@ -191,14 +193,16 @@ partial class MetalWindow
                     .OrderBy(x => (new Point(x.row[0], x.row[1]) - pt).Length).FirstOrDefault();
                 if (match.row == null) return;
                 id = match.i;
-                candidate = ReplaceGroup(Spec, id, Group(Spec, id).Where(x => x != match.row).ToArray());
+                candidate = RemoveCut(Spec,id,Array.IndexOf(Group(Spec,id),match.row));
             }
             else candidate = Placement(pt);
+            var placed = remove ? null : Group(candidate,id)[Group(Spec,id).Length];
             Compute(Request(candidate), res =>
             {
                 Remember(candidate); Spec = candidate;
                 fields[new[] { "holes", "slots", "windows" }[id]].Text = RowsText(Group(candidate, id));
                 var transform = sheetTransform.Matrix; ShowResult(res, true); sheetTransform.Matrix = transform; BeginPlacement();
+                if(placed!=null) MeasureCut(pt,placed);
             });
         }
         catch (Exception e) { Error(e); }
@@ -213,6 +217,8 @@ partial class MetalWindow
             Flanges = s.Flanges.Select((f, i) => i == id ? new[] { length, f[1] } : f).ToArray(),
             Holes = Shift(s.Holes),
             Slots = Shift(s.Slots),
+            Polygons = Shift(s.Polygons),
+            Marks = s.Marks.Select(a=>new[]{a[0]+(id==0?delta:0),a[1]+(id==2?delta:0),a[2]+(id==0?delta:0),a[3]+(id==2?delta:0)}).ToArray(),
             Windows = Shift(s.Windows)
         };
     }

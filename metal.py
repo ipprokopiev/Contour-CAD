@@ -32,8 +32,50 @@ def boolean(a,b,join=False):
     check(op.IsDone(),'Грешка при изрязване / Boolean failed')
     return only(op.Shape())
 
-def dxf(outline,holes,bends,slots,windows):
+def rounded(points,radii):
+    # Each record holds the incoming and outgoing tangent and an optional arc.
+    corners=[]
+    for i,p in enumerate(points):
+        r=radii.get(i,0)
+        if not r:
+            corners.append((p,p,None));continue
+        a,b=points[i-1],points[(i+1)%len(points)]
+        def unit(end):
+            length=math.dist(end,p)
+            check(length>r,'Голям радиус / Radius too large')
+            return [(v-u)/length for u,v in zip(p,end)]
+        u,v=unit(a),unit(b)
+        check(u[0]*v[1]-u[1]*v[0]<-.99999,'Изберете изпъкнал прав ъгъл / Select a convex right angle')
+        start=tuple(x+r*y for x,y in zip(p,u))
+        end=tuple(x+r*y for x,y in zip(p,v))
+        center=tuple(x+r*y for x,y in zip(start,v))
+        angle=math.atan2(-v[1],-v[0])
+        corners.append((start,end,(center,r,angle)))
+    for i,p in enumerate(points):
+        check(math.dist(p,points[i-1])>radii.get(i,0)+radii.get((i-1)%len(points),0)+1e-6,
+              'Застъпени радиуси / Overlapping radii')
+    return corners
+
+def arcpoint(arc,f):
+    (x,y),r,a=arc
+    return (x+r*math.cos(a+f*math.pi/2),y+r*math.sin(a+f*math.pi/2))
+
+def display_path(path):
+    return [p for a,b,arc in path for p in ([arcpoint(arc,i/16) for i in range(17)] if arc else [a])]
+
+def path_tool(path,point,t):
+    wire=BRepBuilderAPI_MakeWire()
+    def at(p):return gp_Pnt(*point(*p,-.001))
+    for i,(a,b,arc) in enumerate(path):
+        wire.Add(BRepBuilderAPI_MakeEdge(at(path[i-1][1]),at(a)).Edge())
+        if arc:wire.Add(BRepBuilderAPI_MakeEdge(GC_MakeArcOfCircle(at(a),at(arcpoint(arc,.5)),at(b)).Value()).Edge())
+    p=path[0][0]
+    axis=gp_Vec(at(p),gp_Pnt(*point(*p,t+.001)))
+    return BRepPrimAPI_MakePrism(BRepBuilderAPI_MakeFace(wire.Wire()).Face(),axis).Shape()
+
+def dxf(paths,holes,bends,slots,marks):
     layers={'0':7,'CUT':7,'BEND_UP':5,'BEND_DOWN':1}
+    if marks:layers['MARK']=3
     tags=['0','SECTION','2','HEADER','9','$ACADVER','1','AC1015','9','$INSUNITS','70','4','0','ENDSEC',
           '0','SECTION','2','TABLES','0','TABLE','2','LAYER','5','1','100','AcDbSymbolTable','70',str(len(layers))]
     for i,(name,color) in enumerate(layers.items()):
@@ -43,11 +85,16 @@ def dxf(outline,holes,bends,slots,windows):
         kind='Line' if len(end)==2 else 'Circle'
         tags.extend(['0',kind.upper(),'5',format(len(tags),'X'),'100','AcDbEntity','8',layer,'100','AcDb'+kind,'10',str(x),'20',str(y)])
         tags.extend(['11',str(end[0]),'21',str(end[1])] if len(end)==2 else ['40',str(end[0])])
-    for a,b in zip(outline,outline[1:]+outline[:1]):entity('CUT',*a,*b)
+    for path in paths:
+        for i,(a,b,arc) in enumerate(path):
+            entity('CUT',*path[i-1][1],*a)
+            if arc:
+                (x,y),r,angle=arc
+                start=math.degrees(angle)%360
+                tags.extend(['0','ARC','5',format(len(tags),'X'),'100','AcDbEntity','8','CUT','100','AcDbCircle',
+                    '10',str(x),'20',str(y),'40',str(r),'100','AcDbArc','50',str(start),'51',str((start+90)%360)])
+    for line in marks:entity('MARK',*line)
     for x,y,d in holes:entity('CUT',x,y,d/2)
-    for x,y,w,h in windows:
-        points=[(x+u*w/2,y+v*h/2) for u,v in [(-1,-1),(1,-1),(1,1),(-1,1)]]
-        for a,b in zip(points,points[1:]+points[:1]):entity('CUT',*a,*b)
     for slot in slots:
         lines,arcs=slot_entities(*slot)
         for a,b in lines:entity('CUT',*a,*b)
@@ -169,14 +216,34 @@ def cutter(x,y,w,h,r,point,t):
 def finish_sheet(m,result,preview,folded,outline,bends,panels):
     t=m['T']
     holes=m['Holes']; slots=m.get('Slots',[]); windows=m.get('Windows',[])
-    check(len(holes)+len(slots)+len(windows)<=100,'До 100 изреза / Up to 100 cutouts')
+    polygons=m.get('Polygons',[]);marks=m.get('Marks',[])
+    radii=m.get('Corners',[])
+    contours=[outline]+[[(x+u*w/2,y+v*h/2) for u,v in [(-1,-1),(1,-1),(1,1),(-1,1)]] for x,y,w,h in windows]
+    for owner,i,r in radii:
+        check(owner==int(owner) and 0<=owner<len(contours) and i==int(i) and 0<=i<len(contours[int(owner)]) and r>=.01,'Невалиден ъгъл / Invalid corner')
+    paths=[rounded(points,{int(i):r for j,i,r in radii if j==owner}) for owner,points in enumerate(contours)]
+    for x,y,r,n in polygons:
+        check(.1<=r and n==int(n) and 3<=n<=64,'Многоъгълник / Polygon')
+        pts=[(x+r*math.cos(math.tau*i/n),y+r*math.sin(math.tau*i/n)) for i in range(int(n))]
+        paths.append([(p,p,None) for p in pts])
+    check(len(holes)+len(slots)+len(windows)+len(polygons)<=100,'До 100 изреза / Up to 100 cutouts')
     flat=prism([(x,y,0) for x,y in outline],(0,0,t)) if preview else None
     seen=[]
-    for group,rows in [('hole',holes),('slot',slots),('window',windows)]:
+    planar=lambda x,y,z:(x,y,z)
+    for i,(a,b,arc) in enumerate(paths[0]):
+        if not arc:continue
+        vertex=outline[i]
+        panel=next((p for x0,y0,x1,y1,p in panels if all(x0-1e-6<=x<=x1+1e-6 and y0-1e-6<=y<=y1+1e-6 for x,y in (vertex,a,b,arc[0]))),None)
+        check(panel,'Радиусът пресича сгъвка / Radius crosses bend')
+        wedge=[(vertex,vertex,None),(a,b,arc)]
+        folded=boolean(folded,path_tool(wedge,panel,t))
+        if preview:flat=boolean(flat,path_tool(wedge,planar,t))
+    for group,rows in [('hole',holes),('slot',slots),('window',windows),('polygon',polygons)]:
         for i,row in enumerate(rows):
             x,y,w=row[:3]; h=w if group=='hole' else row[3]
+            if group=='polygon':w=h=2*w
             r=0 if group=='window' else min(w,h)/2
-            label={'hole':'Отвор / Hole','slot':'Прорез / Slot','window':'Прозорец / Window'}[group]+' '+str(i+1)
+            label={'polygon':'Многоъгълник / Polygon','hole':'Отвор / Hole','slot':'Прорез / Slot','window':'Прозорец / Window'}[group]+' '+str(i+1)
             check(min(w,h)>=.1 and (group!='slot' or abs(w-h)>=.01),label+' · Размери / Dimensions')
             panel=next((p for x0,y0,x1,y1,p in panels if x0<x-w/2 and y0<y-h/2 and x+w/2<x1 and y+h/2<y1),None)
             check(panel,label+' · Пресича сгъвка или ръб / Crosses bend or edge')
@@ -185,7 +252,19 @@ def finish_sheet(m,result,preview,folded,outline,bends,panels):
                 dx=max(0,abs(x-X)-(w+W)/2+r+R)
                 dy=max(0,abs(y-Y)-(h+H)/2+r+R)
                 check(math.hypot(dx,dy)>r+R+1e-6,label+' · Застъпване / Overlap')
+            for j,(a,b,arc) in enumerate(paths[0]):
+                if not arc:continue
+                vx,vy=outline[j];(cx,cy),rad,_=arc
+                dx=max(0,(x-cx)*math.copysign(1,vx-cx)+w/2-r)
+                dy=max(0,(y-cy)*math.copysign(1,vy-cy)+h/2-r)
+                if dx and dy and abs(x-vx)<=rad+w/2 and abs(y-vy)<=rad+h/2:
+                    check(math.hypot(dx,dy)+r<rad,label+' · Пресича радиус / Crosses radius')
             seen.append((x,y,w,h,r))
+            if group in ('window','polygon'):
+                path=paths[1+i+(len(windows) if group=='polygon' else 0)]
+                folded=boolean(folded,path_tool(path,panel,t))
+                if preview:flat=boolean(flat,path_tool(path,planar,t))
+                continue
             folded=boolean(folded,cutter(x,y,w,h,r,panel,t))
             if preview:flat=boolean(flat,cutter(x,y,w,h,r,lambda u,v,z:(u,v,z),t))
     axis=m.get('BendAxis','Y')
@@ -199,7 +278,7 @@ def finish_sheet(m,result,preview,folded,outline,bends,panels):
     response=dict(Bodies=[result(folded)])
     if preview:
         response.update(Flat=result(flat),Outline=outline,Bends=bends,Length=max(x for x,y in outline),
-                        Dxf=dxf(outline,holes,bends,slots,windows))
+                        FlatPaths=[display_path(path) for path in paths],Dxf=dxf(paths,holes,bends,slots,marks))
     return response
 
 def tray(m,result,preview,rates):

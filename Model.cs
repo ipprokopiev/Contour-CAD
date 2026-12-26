@@ -49,6 +49,7 @@ record Entity(ShapeType Type, Point A, Point B, Rule Constraint = Rule.Free)
 
 record Sketch(Plane Plane, Entity[] Items, int Profile, double Height, int Version = 2, Support Base = null)
 {
+    public bool SketchOnly { get; init; }
     public Guid Id { get; init; } = Guid.NewGuid();
     public Relation[] Relations { get; init; } = [];
     public static Sketch Empty => new(Plane.XY, [], -1, 25);
@@ -185,6 +186,3 @@ record Sketch(Plane Plane, Entity[] Items, int Profile, double Height, int Versi
         _ => new(p.X, p.Y, h)
     };
 }
-
-
-

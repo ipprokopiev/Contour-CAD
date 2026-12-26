@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-<PropertyGroup><Version>0.9.17</Version><Product>Contour CAD</Product></PropertyGroup>
+<PropertyGroup><Version>0.9.22</Version><Product>Contour CAD</Product></PropertyGroup>
 <PropertyGroup><ApplicationIcon>Assets/Contour.ico</ApplicationIcon><OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
 <ItemGroup><Resource Include="Assets/Contour.png" /><EmbeddedResource Include="installer/update-public.pem" LogicalName="Contour.UpdateKey" /></ItemGroup>
 <ItemGroup><None Update="kernel.py;features.py;assembly.py;drawing.py;metal.py" CopyToOutputDirectory="PreserveNewest" /></ItemGroup><ItemGroup>

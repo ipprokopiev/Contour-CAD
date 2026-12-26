@@ -30,10 +30,16 @@ partial class Studio : Window
         if (!model && selected >= 0) { board.Reset(); Commit(doc.Remove(selected), -1); }
     }
 
+    void StartDimension()
+    {
+        if(selected>=0 && board.Tool==null) { Dimension(selected,false);return; }
+        SetTool(null); board.DimensionMode=true; board.Cursor=Cursors.Cross; Refresh();
+    }
     void KeyPress(KeyEventArgs e)
     {
         if (Keyboard.FocusedElement is ComboBox { IsDropDownOpen: true } or ComboBoxItem) return;
         bool editing = Keyboard.FocusedElement is TextBox;
+        if(Only2D && !editing && board.InputKey(e.Key)){ e.Handled=true;return; }
         if (e.Key == Key.S && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)) { e.Handled = true; SaveAs(); return; }
         if (e.Key == Key.P && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; ParametersDialog(); return; }
         if (Keyboard.FocusedElement is TextBox { AcceptsReturn: true } && e.Key == Key.Enter) return;
@@ -66,8 +72,8 @@ partial class Studio : Window
                 case Key.C: SetTool(ShapeType.Circle); break;
                 case Key.Delete: Delete(); break;
                 case Key.F: board.Fit(); break;
-                case Key.D: if (selected >= 0) Dimension(selected, false); break;
-                case Key.E: if (doc.Items.Length>0) Command("Extrude"); break;
+                case Key.D: if(Only2D) StartDimension(); else if (selected >= 0) Dimension(selected, false); break;
+                case Key.E: if (!Only2D && doc.Items.Length>0) Command("Extrude"); break;
                 default: return;
             }
         }
@@ -95,7 +101,8 @@ partial class Studio : Window
                 ShapeType.Circle => L("Посочете център и точка от окръжността.", "Click the center and a point on the circumference."),
                 _ => L("Изберете инструмент от лентата или щракнете върху контур, за да редактирате размерите му.", "Pick a tool above or click an outline to edit its dimensions.")
             });
-            Label(properties, L("L   Линия\nR   Правоъгълник\nC   Окръжност\nE   Изтегляне\nF   Побери всичко", "L   Line\nR   Rectangle\nC   Circle\nE   Extrude\nF   Fit all"));
+            if(Only2D) Label(properties,L("L   Линия · дължина и ъгъл\nR   Правоъгълник · ширина и височина\nC   Окръжност · диаметър\nD   Размер     F   Побери\n\nПосочете началото, въведете размер, сменете полето с Tab и потвърдете с Enter.","L   Line · length and angle\nR   Rectangle · width and height\nC   Circle · diameter\nD   Dimension     F   Fit\n\nPick a start, type a value, use Tab to switch fields and Enter to finish."));
+            else Label(properties, L("L   Линия\nR   Правоъгълник\nC   Окръжност\nE   Изтегляне\nF   Побери всичко", "L   Line\nR   Rectangle\nC   Circle\nE   Extrude\nF   Fit all"));
             Label(properties, L("Колело за мащабиране. Задръжте средния бутон за преместване. Alt изключва прихващането временно.", "Scroll to zoom. Hold the middle button to pan. Alt temporarily disables snapping."));
         }
 

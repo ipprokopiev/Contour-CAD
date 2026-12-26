@@ -31,7 +31,7 @@ record Body(string Data, double Volume, double[] XYZ, int[] Indices, double[][] 
     }
 }
 record Clash(int A, int B, double Volume, double Gap, int Step);
-record Result(Body[] Bodies, string File, string Error, Clash[] Hits = null, string Pdf = null, string Dxf = null, string Preview = null, string Scale = null, Body Flat = null, double[][] Outline = null, double[][] Bends = null, double Length = 0, StockCut[] Cuts = null, double[] Free = null, double[][] WallHandles = null, double[][][][] Regions = null);
+record Result(Body[] Bodies, string File, string Error, Clash[] Hits = null, string Pdf = null, string Dxf = null, string Preview = null, string Scale = null, Body Flat = null, double[][] Outline = null, double[][] Bends = null, double Length = 0, StockCut[] Cuts = null, double[] Free = null, double[][] WallHandles = null, double[][][][] Regions = null, double[][][] FlatPaths = null);
 class Kernel : IDisposable
 {
     Process process;
