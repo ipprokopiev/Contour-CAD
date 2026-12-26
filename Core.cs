@@ -35,7 +35,7 @@ partial class Studio : Window
         PreviewKeyDown += (_, e) => { if (!busy) Guard(() => KeyPress(e)); };
         Refresh();
     }
-    void Caption() => Title = "Contour CAD   0.9.14     /     " + (name == "" ? L("Без име", "Untitled") : name) + (Dirty ? "   *" : "");
+    void Caption() => Title = "Contour CAD   0.9.17     /     " + (name == "" ? L("Без име", "Untitled") : name) + (Dirty ? "   *" : "");
     internal Exception testFailure;
     internal bool testing;
     internal bool Busy => busy;
@@ -168,6 +168,14 @@ partial class Studio : Window
         if (args.Contains("--test")) return Tests.Run();
         var app = new Application();
         var studio = new Studio();
+        bool installed=File.Exists(Path.Combine(AppContext.BaseDirectory,"Contour.install"));
+        app.ShutdownMode=ShutdownMode.OnExplicitShutdown;
+        if(!studio.CheckBeforeStart(installed))
+        {
+            studio.kernel.Dispose(); app.Shutdown(); return 0;
+        }
+        app.MainWindow=studio;
+        app.ShutdownMode=ShutdownMode.OnLastWindowClose;
         if (args.Contains("--demo-pull")) studio.Loaded += (_, _) => studio.OpenExample("PullPlates");
         else if (args.Contains("--demo-sheet")) studio.Loaded += (_, _) => studio.OpenExample("Enclosure");
         else
@@ -180,7 +188,7 @@ partial class Studio : Window
                 studio.Welcome(true);
             }
         }
-        if (!File.Exists(Path.Combine(AppContext.BaseDirectory, "Contour.install"))) return app.Run(studio);
+        if (!installed) return app.Run(studio);
         using (var running = new Mutex(false, AutomaticUpdates.AppMutex))
         {
             studio.updates = new AutomaticUpdates();

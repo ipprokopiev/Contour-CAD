@@ -66,6 +66,7 @@ static partial class Tests
             Check(ui.recents.List().Length == 0);
             var dialog = new Studio.StartWindow(ui, true) { directory = root };
             Check(!dialog.create.IsEnabled);
+            Check(Studio.StartWindow.Modes.SequenceEqual(new[]{NewKind.Sketch,NewKind.Part,NewKind.Sheet}));
             RenderHome(dialog, "Welcome");
             Check(ui.Icon is BitmapFrame { PixelWidth: 512 } && dialog.Icon == ui.Icon);
             Check(dialog.create.Style != null && dialog.fileBox.Style != null);

@@ -53,10 +53,14 @@ static partial class Tests
             Check(small.Length==3);
             Check(Math.Abs(k.Regions(sketch,small,-4,2).Bodies.Single().Volume-100*Math.PI)<.001);
             var islands=Rect(0,0,10,10).Add(new(ShapeType.Circle,new(20,20),new(22,20)));
-            Show(islands);ui.pull.SelectRegions([0,1]);Wait();Check(ui.pull.Result.Length==2);Apply();
+            Show(islands);ui.pull.SelectRegions([0,1]);ui.pull.height.Text="25";Wait();Check(ui.pull.Result.Length==2);Apply();
             Check(ui.bodies.Length==2);
             Show(sketch);Render(ui,"PickRegions.png");
-            ui.pull.SelectRegions(Enumerable.Range(0,6).Except(small).ToArray());Wait();
+            ui.pull.SelectRegions(Enumerable.Range(0,6).Except(small).ToArray());
+            Check(!ui.pull.Ready && ui.pull.dimension.Visibility==Visibility.Visible);
+            Render(ui,"ProfileStart.png");
+            ui.pull.dimension.SetCurrentValue(TextBox.TextProperty,"25");Wait();
+            Check(ui.pull.height.Text=="25");
             Check(Math.Abs(ui.pull.Result.Single().Volume-(92*58-25*Math.PI)*25)<.001);
             Render(ui,"SelectedRegions.png");Apply();
             Project.Save("Regions.contour9",ui.Frames());

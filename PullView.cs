@@ -49,7 +49,7 @@ partial class Studio
             Host.MouseWheel += (_, e) => { if (!drag) Zoom(e.Delta > 0 ? .85 : 1 / .85); e.Handled = true; };
             Host.MouseDown += (_, e) =>
             {
-                if (picker!=null || nav.IsMouseOver || row.IsMouseOver || drag) return;
+                if (dimension.IsMouseOver || nav.IsMouseOver || row.IsMouseOver || drag) return;
                 Host.Focus(); previous = e.GetPosition(Host); button = e.ChangedButton;
                 if (button == MouseButton.Left)
                 {
@@ -66,7 +66,7 @@ partial class Studio
                 if (drag) MoveDrag(point, Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
                 else
                 {
-                    if (button == MouseButton.Right)
+                    if (button == MouseButton.Right || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
                     {
                         az -= delta.X * .011; el = el + delta.Y * .011;
                     }
@@ -79,6 +79,7 @@ partial class Studio
         }
         internal void BeginDrag(int id, Point point)
         {
+            fromProfile=false;
             drag = true; anchor = point; initial = distance;
             if (id >= 0 && plane != null)
             {
@@ -90,6 +91,8 @@ partial class Studio
         }
         internal void MoveDrag(Point point, bool fine)
         {
+            if(fromProfile && (point-anchor).Length<5)return;
+            fromProfile=false;
             var value = DragValue(point - anchor, along, initial, Scale, fine);
             if (value == 0) value = .01;
             height.Text = value.ToString("0.##");
@@ -108,7 +111,8 @@ partial class Studio
             if (Host.ActualWidth < 1 || Host.ActualHeight < 1 || !double.IsFinite(distance + start)) return;
             var box = Rect3D.Empty;
             var sketch = Current;
-            foreach (var p in loop) { box.Union(sketch.World(p, start)); box.Union(sketch.World(p, start + distance)); }
+            var fitPoints=regions==null ? loop : Enumerable.Range(0,regions.Length).SelectMany(RegionPoints);
+            foreach (var p in fitPoints) { box.Union(sketch.World(p, start)); box.Union(sketch.World(p, start + distance)); }
             for (int i = 0; i < solids.Length; i++) if (!ui.hidden.Contains(i))
                 {
                     var a = solids[i].Bounds; box.Union(new Point3D(a[0], a[1], a[2])); box.Union(new Point3D(a[3], a[4], a[5]));
@@ -244,7 +248,13 @@ partial class Studio
                 Cursor = Cursors.Hand
             });
             Line2(a, tip, Brushes.Transparent, 18, id);
-            Chip(tip + dir * 17 + (big ? side * 46 : new Vector()), label, color, id);
+            if(!big) Chip(tip+dir*17,label,color,id);
+            else
+            {
+                var p=tip+side*64;
+                dimension.Margin=new Thickness(Math.Clamp(p.X-44,4,Math.Max(4,Host.ActualWidth-94)),Math.Clamp(p.Y-16,4,Math.Max(4,Host.ActualHeight-40)),0,0);
+                dimension.Visibility=Visibility.Visible;
+            }
         }
         void Draw()
         {
@@ -270,7 +280,9 @@ partial class Studio
             }
             if(regions!=null)
             {
-                foreach(int i in selectedRegions)
+                DrawProfiles(sk);
+                if(selectedRegions.Length==0){dimension.Visibility=Visibility.Collapsed;return;}
+                if(distance!=0) foreach(int i in selectedRegions)
                 {
                     var path=new PathGeometry { FillRule=FillRule.EvenOdd };
                     foreach(var contour in regions[i])
@@ -278,7 +290,7 @@ partial class Studio
                         var pts=contour.Select(p=>Screen(sk.World(new Point(p[0],p[1]),start+distance))).ToArray();
                         path.Figures.Add(new PathFigure(pts[0],[new PolyLineSegment(pts.Skip(1),true)],true));
                     }
-                    overlay.Children.Add(new System.Windows.Shapes.Path { Data=path,Stroke=color,StrokeThickness=1.5,Fill=B("#30047ED2"),Tag=-1,Cursor=Cursors.Hand });
+                    overlay.Children.Add(new System.Windows.Shapes.Path { Data=path,Stroke=color,StrokeThickness=1.5,Fill=B("#30047ED2"),IsHitTestVisible=false,Tag=-1,Cursor=Cursors.Hand });
                 }
             }
             else
@@ -292,7 +304,7 @@ partial class Studio
             Line2(basePt, end, color, 2);
             var dir = Axis(sk);
             if (dir.Length < .16) dir = new(.707, -.707);
-            Arrow(end, dir * Math.Sign(distance), Tint, -1, distance.ToString("0.##") + " mm", true);
+            Arrow(end, dir * (distance<0 ? -1 : 1), Tint, -1, distance.ToString("0.##") + " mm", true);
             if (plane != null)
             {
                 Point origin = new(91, Host.ActualHeight - 99);

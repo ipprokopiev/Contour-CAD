@@ -310,7 +310,7 @@ partial class CamWindow : Workbench
     internal string Report()
     {
         var j = plan.Job;
-        var lines = new List<string>{"CONTOUR CAD 0.9.14    /    "+CamJob.Post,T("САМО ЗА СИМУЛАЦИЯ. НЯМА КВАЛИФИЦИРАНА МАШИНА.","SIMULATION ONLY. NO QUALIFIED MACHINE."),
+        var lines = new List<string>{"CONTOUR CAD 0.9.17    /    "+CamJob.Post,T("САМО ЗА СИМУЛАЦИЯ. НЯМА КВАЛИФИЦИРАНА МАШИНА.","SIMULATION ONLY. NO QUALIFIED MACHINE."),
             T("Заготовка","Stock")+$"   {j.Width} × {j.Height} × {j.Thickness} mm   ·   {j.Material}",
             "G54   "+(j.Center?T("център","center"):T("долу вляво","lower left"))+"    Z0 "+T("отгоре","at top")+$"    Z+{j.Safe} mm",
             T("Плоска фреза","Flat end mill")+$"   Ø{j.Diameter}   L {j.Flute}   "+T("Изнасяне","Stickout")+$" {j.Stick}   "+T("Държач","Holder")+$" Ø{j.Holder} mm",

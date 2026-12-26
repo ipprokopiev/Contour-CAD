@@ -278,7 +278,7 @@ def sheet(shapes,q):
     page.line(w-114,7,w-114,31);page.line(w-46,7,w-46,31)
     page.text(12,21,q['title'],5,w-135)
     page.text(12,12,q['note'] or tr('Размери в mm. Не измервайте от листа.','Dimensions in mm. Do not scale drawing.'),3,w-135)
-    page.text(w-110,23,'CONTOUR CAD   /   0.9.14',3.3,60)
+    page.text(w-110,23,'CONTOUR CAD   /   0.9.17',3.3,60)
     page.text(w-110,15,tr('Мащаб  ','Scale  ')+ratio+'   ·   '+q['paper']+'   ·   mm',3,61)
     page.text(w-110,9,tr('Проекция по първи метод','First-angle projection') if first else tr('Проекция по трети метод','Third-angle projection'),2.6,60)
     page.text(w-42,23,q['number'],3.8,31)

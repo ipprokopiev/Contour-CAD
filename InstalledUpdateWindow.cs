@@ -8,7 +8,6 @@ partial class Studio
     {
         updates.Changed += UpdateBadge;
         updates.CleanInstalledPackages();
-        if (updates.Enabled) _ = updates.Check();
     }
     void UpdateBadge()
     {
@@ -40,14 +39,14 @@ partial class Studio
         Label(header, "Contour CAD   " + Release.Installed, true).FontSize = 20;
         var auto = new CheckBox
         {
-            Content = L("Автоматично обновяване", "Automatic updates"),
+            Content = L("Фоново изтегляне при ръчна проверка", "Download on manual check"),
             IsChecked = updates.Enabled,
             Margin = new Thickness(10, 24, 0, 0),
             FontWeight = FontWeights.SemiBold
         };
         panel.Children.Add(auto);
-        Label(panel, L("При стартиране програмата проверява GitHub и изтегля новата версия. Инсталира я, след като затворите всички прозорци на Contour CAD.",
-            "On startup, Contour checks GitHub and downloads new releases. Installation starts after you close all Contour CAD windows.")).Foreground = Muted;
+        Label(panel, L("При налична нова версия обновяването при старт е задължително. Без интернет можете да работите офлайн. Тази настройка важи само за проверки по време на работа.",
+            "Updates are required at startup when available. You can work offline. This option only affects checks during a session.")).Foreground = Muted;
         var info = Label(panel, "", true); info.MinHeight = 48;
         var bar = new ProgressBar { Height = 5, Maximum = 100, Margin = new Thickness(10, 4, 10, 16) }; panel.Children.Add(bar);
         var row = new WrapPanel(); panel.Children.Add(row);

@@ -67,7 +67,7 @@ partial class Studio : Window
                 case Key.Delete: Delete(); break;
                 case Key.F: board.Fit(); break;
                 case Key.D: if (selected >= 0) Dimension(selected, false); break;
-                case Key.E: if (selected >= 0) ShowModel(); break;
+                case Key.E: if (doc.Items.Length>0) Command("Extrude"); break;
                 default: return;
             }
         }

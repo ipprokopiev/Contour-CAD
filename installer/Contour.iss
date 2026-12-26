@@ -39,8 +39,8 @@ Name: "bg"; MessagesFile: "compiler:Languages\Bulgarian.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
-bg.Auto=Автоматично изтегляне на нови версии от GitHub при стартиране и инсталиране при изход
-en.Auto=Download updates from GitHub on startup and install them on exit
+bg.Auto=Изтегляне при ръчна проверка (обновяването при старт е задължително)
+en.Auto=Download on manual check (startup updates are mandatory)
 bg.Older=В тази папка има по-нова версия на Contour CAD.
 en.Older=This folder contains a newer version of Contour CAD.
 
@@ -62,12 +62,18 @@ Name: "{userprograms}\Contour CAD"; Filename: "{app}\Contour.exe"; WorkingDir: "
 Name: "{userdesktop}\Contour CAD"; Filename: "{app}\Contour.exe"; WorkingDir: "{app}"; Tasks: desktopicon; Check: not Isolated
 
 [Run]
+Filename: "{app}\Contour.exe"; Flags: nowait; Check: Relaunch
 Filename: "{app}\Contour.exe"; Description: "{cm:LaunchProgram,Contour CAD}"; Flags: nowait postinstall skipifsilent
 
 [Code]
 function Isolated: Boolean;
 begin
   Result := ExpandConstant('{param:ISOLATED|0}') = '1';
+end;
+
+function Relaunch: Boolean;
+begin
+  Result := (ExpandConstant('{param:RELAUNCH|0}') = '1') and WizardSilent and not Isolated;
 end;
 
 function Updating: Boolean;

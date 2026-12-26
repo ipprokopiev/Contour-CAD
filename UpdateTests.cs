@@ -6,6 +6,14 @@ static partial class Tests
 {
     static void UpdateTests(bool live)
     {
+        Check(Studio.Offline(new System.Net.Http.HttpRequestException("offline")));
+        Check(Studio.Offline(new TaskCanceledException()));
+        Check(!Studio.Offline(new InvalidDataException("signature")));
+        Check(!Studio.Offline(new System.Net.Http.HttpRequestException("server",null,System.Net.HttpStatusCode.Forbidden)));
+        Check(!Studio.MayStart(new Version(0,9,16),null));
+        Check(!Studio.MayStart(new Version(0,9,16),new Version(0,10,0)));
+        Check(Studio.MayStart(new Version(0,9,16),new Version(0,9,16)));
+        Check(Studio.MayStart(new Version(0,9,16),new Version(0,9,14)));
         if (live)
         {
             var latest = Release.Latest(default).GetAwaiter().GetResult();

@@ -71,7 +71,7 @@ partial class Studio
             {
                 regions=cells;
                 loop=RegionPoints(0);
-                pickButton=ui.Btn(ui.properties,T("Избери области","Select profiles"),OpenPicker);
+                pickButton=ui.Btn(ui.properties,T("Избери области","Select profiles"),()=>SelectRegions([]));
             }
             var r = Rect.Empty; foreach (var p in loop) r.Union(p);
             center = new(r.X + r.Width / 2, r.Y + r.Height / 2);
@@ -79,7 +79,7 @@ partial class Studio
             if (original.Base == null)
                 plane = ui.Combo(T("Равнина и посока", "Plane and direction"), ["XY     /    +Z", "XZ     /    −Y", "YZ     /    +X"], (int)original.Plane);
             else ui.Label(ui.properties, T("Стена   /   W навън", "Face   /   W outward"));
-            height = ui.Field(T("Дължина", "Distance"), original.Height);
+            height = ui.Field(T("Дължина", "Distance"), regions==null ? original.Height : 0);
             offset = ui.Field(T("Начало", "Offset"), 0);
             ui.Btn(ui.properties, T("⇅   Обърни посоката", "⇅   Reverse direction"), () => height.Text = (-ui.Num(height)).ToString("R"));
             report = ui.Label(ui.properties, "", true);
@@ -103,7 +103,8 @@ partial class Studio
                 T("Влачете X, Y или Z за избор на равнина. Влачете бялата стрелка за дължина.", "Drag X, Y or Z to choose a plane. Drag the white arrow for distance.") :
                 T("Влачете стрелката през стената, за да обърнете посоката.", "Drag the arrow through the face to reverse direction."));
             InitView();
-            if(regions!=null) OpenPicker();
+            InitDimension();
+            if(regions!=null) pickButton.IsEnabled=false;
             timer.Tick += (_, _) => Inspect();
             height.TextChanged += (_, _) => Change();
             offset.TextChanged += (_, _) => Change();
@@ -130,22 +131,38 @@ partial class Studio
             }
         }
         string Tint => Mode switch { "Join" => "#138264", "Cut" => "#C44132", "Intersect" => "#7453B5", _ => "#0879BC" };
+        bool applyWhenReady;
         internal void Change()
         {
+            applyWhenReady=false;
             revision++; timer.Stop(); Ready = confirm.IsEnabled = false;
             Result = []; targets.Children.Clear();
             Style(); RestoreSolids();
-            if(regions!=null && selectedRegions.Length==0) { timer.Stop(); return; }
+
             try
             {
                 distance = ui.Num(height); start = ui.Num(offset);
-                if (!double.IsFinite(distance) || !double.IsFinite(start) || Math.Abs(distance) is < .01 or > 10000 || Math.Abs(start) > 20000) throw new InvalidDataException();
+                if (!double.IsFinite(distance) || !double.IsFinite(start) || (Math.Abs(distance)<.01 && !(regions!=null && distance==0)) || Math.Abs(distance)>10000 || Math.Abs(start) > 20000) throw new InvalidDataException();
             }
             catch
             {
                 report.Text = T("Проверете размерите", "Check dimensions");
                 description.Text = T("Дължина от 0,01 до 10 000 mm в двете посоки.", "Distance from 0.01 to 10,000 mm in either direction.");
                 overlay.Children.Clear(); return;
+            }
+            if(regions!=null && selectedRegions.Length==0)
+            {
+                report.Text=T("Избери една или повече области","Select one or more profiles");
+                description.Text=T("Щракни за добавяне · Ctrl + щракване за премахване","Click to add · Ctrl + click to remove");
+                if(!fitted) Fit(); else Draw();
+                return;
+            }
+            if(distance==0)
+            {
+                report.Text=T("Влачи стрелката или въведи размер","Drag the arrow or type a distance");
+                description.Text=T("Щракни за добавяне · Ctrl + щракване за премахване","Click to add · Ctrl + click to remove");
+                if(!fitted) Fit(); else Draw();
+                return;
             }
             report.Text = T("Проверка…", "Checking…"); description.Text = "";
             if (!fitted) Fit(); else Draw();
@@ -228,11 +245,13 @@ partial class Studio
                 report.Text = T("Невъзможна операция", "Operation unavailable");
                 description.Text = ex.Message == "empty" ? T("Не остава материал.", "No material remains.") : T("Проверете контура и целите.", "Check the profile and targets.");
             }
-            finally { working = false; if (stopped) preview.Dispose(); }
+            finally { working = false; if (stopped) preview.Dispose(); else if(applyWhenReady && Ready && id==revision) Apply(); }
         }
         internal void Apply()
         {
-            if (!Ready || stopped || ui.busy || drag || picker!=null) return;
+            if (stopped || ui.busy || drag) return;
+            if(!Ready){applyWhenReady=timer.IsEnabled || working;return;}
+            applyWhenReady=false;
             int[] ids = Selection();
             int[] options = original.Base == null ? [profile, plane.SelectedIndex] : [profile];
             ui.Record(Mode == "Extrude" ? Mode : "Extrude" + Mode, [height.Text, offset.Text], options, ids, ids,

@@ -11,8 +11,9 @@ partial class Studio
         readonly bool initial;
         readonly DockPanel root = new();
         StackPanel templates, recentArea;
-        readonly Button[] tiles = new Button[5];
-        readonly TextBlock[] ticks = new TextBlock[5];
+        internal static readonly NewKind[] Modes = [NewKind.Sketch, NewKind.Part, NewKind.Sheet];
+        readonly Button[] tiles = new Button[Modes.Length];
+        readonly TextBlock[] ticks = new TextBlock[Modes.Length];
         internal readonly TextBox fileBox = new() { MaxLength = 180 };
         internal Button create;
         TextBlock message, details, location, suffix;
@@ -27,7 +28,7 @@ partial class Studio
         string T(string bg, string en) => ui.L(bg, en);
         Brush Accent => ui.AccentInk;
         Brush CanvasColor => B(ui.dark ? "#191B21" : "#F3F5F9");
-        string[] Names => [T("2D скица", "2D sketch"), T("3D детайл", "3D part"), T("Ламарина", "Sheet metal"), T("Рамка", "Frame"), T("3D печат", "3D print")];
+        string[] Names => [T("2D скица", "2D sketch"), T("3D детайл", "3D part"), T("Ламарина", "Sheet metal")];
         internal StartWindow(Studio studio, bool first)
         {
             ui = studio; initial = first;
@@ -94,7 +95,7 @@ partial class Studio
             var mark = Mark(35); mark.Margin = new Thickness(27, 11, 10, 8); head.Children.Add(mark);
             var brand = Text("Contour CAD", 18, ui.Ink, true);
             head.Children.Add(brand);
-            var version = Text("0.9.14", 13, ui.Muted); version.Margin = new Thickness(10, 3, 0, 0); head.Children.Add(version);
+            var version = Text("0.9.17", 13, ui.Muted); version.Margin = new Thickness(10, 3, 0, 0); head.Children.Add(version);
             var footer = new DockPanel { Margin = new Thickness(25, 10, 25, 11) };
             DockPanel.SetDock(footer, Dock.Bottom); root.Children.Add(footer);
             var cancel = ActionButton(initial ? T("Изход", "Exit") : T("Отказ", "Cancel"), Close);
@@ -108,17 +109,17 @@ partial class Studio
             main.Children.Add(new Border { Background = ui.Paper, Padding = new Thickness(27, 7, 27, 10), Child = templates });
             var title = Text(T("Какво ще чертаете?", "What would you like to design?"), 27, ui.Ink, true);
             templates.Children.Add(title);
-            var choices = new UniformGrid { Rows = 1, Columns = 5, Margin = new Thickness(-5, 15, -5, 9) };
+            var choices = new UniformGrid { Rows = 1, Columns = Modes.Length, Margin = new Thickness(-5, 15, -5, 9) };
             templates.Children.Add(choices);
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < Modes.Length; i++)
             {
                 int id = i;
-                var tile = tiles[i] = ActionButton("", () => { Select((NewKind)id); fileBox.Focus(); });
+                var tile = tiles[i] = ActionButton("", () => { Select(Modes[id]); fileBox.Focus(); });
                 tile.Padding = new Thickness(0); tile.Margin = new Thickness(5, 0, 5, 0);
                 tile.HorizontalContentAlignment = HorizontalAlignment.Stretch; tile.VerticalContentAlignment = VerticalAlignment.Stretch;
                 var body = new Grid { Height = 94 };
                 var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-                stack.Children.Add(ProjectGlyph((NewKind)i));
+                stack.Children.Add(ProjectGlyph(Modes[i]));
                 var text = Text(Names[i], 14, ui.Ink, true); text.HorizontalAlignment = HorizontalAlignment.Center; text.Margin = new Thickness(0, 5, 0, 0);
                 stack.Children.Add(text); body.Children.Add(stack);
                 var tick = ticks[i] = Text("\uE73E", 14, Accent, true); tick.FontFamily = new FontFamily("Segoe MDL2 Assets");
@@ -183,7 +184,7 @@ partial class Studio
             plane.Visibility = kind is NewKind.Sketch or NewKind.Part ? Visibility.Visible : Visibility.Collapsed;
             for (int i = 0; i < tiles.Length; i++)
             {
-                bool on = i == (int)kind;
+                bool on = Modes[i] == kind;
                 var border = (Border)tiles[i].Content;
                 border.BorderBrush = on ? Accent : ui.Line; border.BorderThickness = new Thickness(on ? 2 : 1);
                 tiles[i].Background = on ? ui.Selected : ui.Paper; ticks[i].Visibility = on ? Visibility.Visible : Visibility.Hidden;
@@ -265,26 +266,22 @@ partial class Studio
         void ShowRecent()
         {
             recentArea.Children.Clear();
-            var items = ui.recents.List();
+            var items = ui.recents.List().Where(p=>File.Exists(p.FileName))
+                .Select(p=>(p.FileName,p.Preview,Modified:Modified(p)))
+                .OrderByDescending(p=>p.Modified).ToArray();
+            static DateTime Modified(RecentProject p)
+            {
+                try { return File.GetLastWriteTimeUtc(p.FileName); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return p.UsedUtc; }
+            }
             var header = new DockPanel { Margin = new Thickness(0, 0, 0, 10) }; recentArea.Children.Add(header);
-            header.Children.Add(Text(T("Последни проекти", "Recent projects"), 18, ui.Ink, true));
-            var note = Text(items.Length == 0 ? T("Още няма история. Опитайте с пример.", "No recent projects yet. Try an example.") : T("Отворете с едно натискане", "Click a preview to open"), 13, ui.Muted);
+            header.Children.Add(Text(T("Последно редактирани файлове", "Recently edited files"), 18, ui.Ink, true));
+            var note = Text(items.Length == 0 ? T("Запазените проекти ще се появят тук.", "Saved projects will appear here.") : T("Отворете с едно натискане", "Click a preview to open"), 13, ui.Muted);
             note.HorizontalAlignment = HorizontalAlignment.Right; header.Children.Add(note);
             var grid = new UniformGrid { Columns = 4, Margin = new Thickness(-5, 0, -5, 0) }; recentArea.Children.Add(grid);
-            if (items.Length == 0)
-            {
-                foreach (var (id, title) in new[] { ("Enclosure.contour9", T("Вентилиран корпус", "Vented enclosure")), ("Hinge.contour6", T("Шарнир", "Hinge")), ("Bench.contour7", T("Работна маса", "Workbench")), ("PrintKit.contour9", T("Монтажен комплект", "Mounting kit")) })
+            foreach (var item in items)
                 {
-                    var path = Path.Combine(AppContext.BaseDirectory, "Examples", id);
-                    var pic = Path.ChangeExtension(path, ".png");
-                    byte[] data = null;
-                    try { if (File.Exists(pic) && new FileInfo(pic).Length < 600000) data = File.ReadAllBytes(pic); } catch (IOException) { }
-                    Card(grid, path, title, T("Пример", "Example"), data, false);
-                }
-            }
-            else foreach (var item in items)
-                {
-                    var when = item.UsedUtc.ToLocalTime();
+                    var when = item.Modified.ToLocalTime();
                     string date = when.Date == DateTime.Today ? T("Днес", "Today") + "  " + when.ToString("HH:mm") : when.ToString("dd.MM.yyyy   HH:mm");
                     Card(grid, item.FileName, Path.GetFileNameWithoutExtension(item.FileName), date, item.Preview, true);
                 }
