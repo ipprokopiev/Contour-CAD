@@ -1,7 +1,8 @@
 partial class PrintWindow
 {
     readonly Grid host = new() { ClipToBounds = true };
-    readonly Viewport3D scene = new();
+    readonly EdgeLayer displayEdges = new();
+    readonly Viewport3D scene = new() { IsHitTestVisible = false };
     readonly OrthographicCamera cam = new() { NearPlaneDistance = .01, FarPlaneDistance = 1e8, UpDirection = new(0, 0, 1) };
     readonly Canvas cube = new() { Width = 134, Height = 136, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(5) };
     readonly Dictionary<GeometryModel3D, int> hits = new();
@@ -21,7 +22,7 @@ partial class PrintWindow
         host.MouseDown += (_, e) =>
         {
             if (cube.IsMouseOver || nav.IsMouseOver) return;
-            prev = e.GetPosition(host);
+            displayEdges.Restore(); prev = e.GetPosition(host);
             if (e.ChangedButton == MouseButton.Left)
             {
                 if (VisualTreeHelper.HitTest(scene, prev) is RayMeshGeometry3DHitTestResult h && h.ModelHit is GeometryModel3D model && hits.TryGetValue(model, out int id))
@@ -31,10 +32,12 @@ partial class PrintWindow
             }
             else host.CaptureMouse();
         };
+        host.LostMouseCapture += (_, _) => displayEdges.Restore();
         host.MouseUp += (_, _) => host.ReleaseMouseCapture();
         host.MouseMove += (_, e) =>
         {
             if (!host.IsMouseCaptured) return;
+            displayEdges.Navigate();
             var now = e.GetPosition(host); var d = now - prev; prev = now;
             if (e.MiddleButton == MouseButtonState.Pressed)
             {
@@ -45,7 +48,7 @@ partial class PrintWindow
             else { yaw += d.X * .009; pitch = Math.Clamp(pitch + d.Y * .009, -1.57079, 1.57079); }
             Look();
         };
-        host.MouseWheel += (_, e) => cam.Width = Math.Clamp(cam.Width * Math.Pow(1.13, -e.Delta / 120.0), .01, 1e7);
+        host.MouseWheel += (_, e) => { displayEdges.Navigate(true); cam.Width = Math.Clamp(cam.Width * Math.Pow(1.13, -e.Delta / 120.0), .01, 1e7); };
         host.SizeChanged += (_, _) => Fit(zoomPart);
     }
     void View(double a, double b) { yaw = a; pitch = b; Fit(zoomPart); }
@@ -76,17 +79,17 @@ partial class PrintWindow
     }
     void RenderScene()
     {
-        scene.Children.Clear(); hits.Clear();
+        scene.Children.Clear(); hits.Clear(); displayEdges.Reset();
         var g = new Model3DGroup();
         g.Children.Add(new AmbientLight(Color.FromRgb(90, 103, 116)));
         g.Children.Add(new DirectionalLight(Colors.White, new(-.45, .65, -1)));
         g.Children.Add(new DirectionalLight(Color.FromRgb(93, 110, 132), new(.9, -.35, .4)));
-        void Add(MeshGeometry3D mesh, string color, int id = -1)
+        void Add(MeshGeometry3D mesh, string color, int id = -1, bool detail = false)
         {
             if (mesh.Positions.Count == 0) return;
             mesh.Freeze(); var mat = new MaterialGroup(); mat.Children.Add(new DiffuseMaterial(Paint(color)));
             if (id >= 0) mat.Children.Add(new SpecularMaterial(Paint("#344459"), 23));
-            mat.Freeze(); var obj = new GeometryModel3D(mesh, mat) { BackMaterial = mat }; g.Children.Add(obj);
+            mat.Freeze(); var obj = new GeometryModel3D(mesh, mat) { BackMaterial = mat }; (detail ? displayEdges.Group : g).Children.Add(obj);
             if (id >= 0) hits[obj] = id;
         }
         double x = plan.Job.X, y = plan.Job.Y, step = Math.Max(x, y) > 580 ? 50 : Math.Max(x, y) < 100 ? 5 : 10;
@@ -125,7 +128,7 @@ partial class PrintWindow
                 Quad(edges, a - u, a + u, b + u, b - u);
                 Quad(edges, a - v, a + v, b + v, b - v);
             }
-            Add(edges, "#1C4056", i);
+            Add(edges, "#1C4056", i, true);
             if (i == at)
             {
                 var f = item.Foot; double pad = w * 9;
@@ -134,6 +137,6 @@ partial class PrintWindow
                 Panel(a, b, a + 2 * w, Y, -.03, "#4EC6F7"); Panel(X, b, X + 2 * w, Y, -.03, "#4EC6F7");
             }
         }
-        scene.Children.Add(new ModelVisual3D { Content = g }); Fit(zoomPart);
+        scene.Children.Add(new ModelVisual3D { Content = g }); displayEdges.Attach(scene); Fit(zoomPart);
     }
 }

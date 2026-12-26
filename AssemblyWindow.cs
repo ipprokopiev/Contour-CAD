@@ -6,7 +6,9 @@ class AssemblyWindow : Workbench
     internal SheetSettings Sheet;
     int at;
     readonly Stack<Occurrence[]> undo = new(), redo = new();
-    readonly Viewport3D scene = new() { ClipToBounds = true };
+    readonly EdgeLayer displayEdges = new();
+    readonly Dictionary<string, MaterialGroup> partMaterials = new();
+    readonly Viewport3D scene = new() { ClipToBounds = true, IsHitTestVisible = false };
     readonly OrthographicCamera camera = new() { NearPlaneDistance = .01, FarPlaneDistance = 1e10 };
     readonly List<GeometryModel3D> models = new(), outlines = new();
     readonly Dictionary<string, GeometryModel3D> edgeCache = new();
@@ -71,7 +73,8 @@ class AssemblyWindow : Workbench
         Point prev = default;
         host.MouseDown += (_, e) =>
         {
-            prev = e.GetPosition(host); if (e.ChangedButton == MouseButton.Left)
+            if (cube.IsMouseOver) return;
+            displayEdges.Restore(); prev = e.GetPosition(host); if (e.ChangedButton == MouseButton.Left)
             {
                 if (VisualTreeHelper.HitTest(scene, prev) is RayMeshGeometry3DHitTestResult h && h.ModelHit is GeometryModel3D g && (models.Contains(g) || outlines.Contains(g)))
                 {
@@ -85,10 +88,12 @@ class AssemblyWindow : Workbench
             }
             else host.CaptureMouse();
         };
+        host.LostMouseCapture += (_, _) => displayEdges.Restore();
         host.MouseUp += (_, _) => host.ReleaseMouseCapture();
         host.MouseMove += (_, e) =>
         {
             if (!host.IsMouseCaptured) return;
+            displayEdges.Navigate();
             var now = e.GetPosition(host); var d = now - prev; prev = now;
             if (e.MiddleButton == MouseButtonState.Pressed)
             {
@@ -99,7 +104,7 @@ class AssemblyWindow : Workbench
             else { az += d.X * .45; el = Math.Clamp(el + d.Y * .4, -89.999, 89.999); }
             CameraUpdate();
         };
-        host.MouseWheel += (_, e) => camera.Width = Math.Clamp(camera.Width * Math.Pow(1.15, -e.Delta / 120.0), .01, 1e9);
+        host.MouseWheel += (_, e) => { displayEdges.Navigate(true); camera.Width = Math.Clamp(camera.Width * Math.Pow(1.15, -e.Delta / 120.0), .01, 1e9); };
         host.SizeChanged += (_, _) => Fit();
         motion.ValueChanged += (_, _) => { if (!updating) Move(motion.Value); };
         motion.PreviewKeyDown += (_, e) => { if (!e.IsRepeat) Remember(); };
@@ -214,7 +219,7 @@ class AssemblyWindow : Workbench
         {
             var next = Parts.ToArray(); next[at] = P with { Value = amount };
             AssemblyModel.Matrices(next, Keys);
-            Parts = next; ClearReport(); UpdateMotion(); RenderScene(); Hint();
+            Parts = next; ClearReport(); UpdateMotion(); displayEdges.Navigate(true); RenderScene(); Hint();
         }
         catch (Exception e) { Stop(); UpdateMotion(); status.Text = e.Message; }
     }
@@ -291,7 +296,7 @@ class AssemblyWindow : Workbench
     }
     void BuildScene()
     {
-        scene.Children.Clear(); models.Clear(); outlines.Clear();
+        scene.Children.Clear(); models.Clear(); outlines.Clear(); displayEdges.Reset();
         var group = new Model3DGroup();
         group.Children.Add(new AmbientLight(Color.FromRgb(112, 114, 124)));
         group.Children.Add(new DirectionalLight(Colors.White, new(-.4, .6, -1)));
@@ -310,10 +315,10 @@ class AssemblyWindow : Workbench
                 edges = edgeCache[p.Key] = app.EdgeModel(Array.IndexOf(Keys, p.Key), false, length * .68);
             }
             var overlay = edges == null ? null : new GeometryModel3D(edges.Geometry, edges.Material) { BackMaterial = edges.Material };
-            outlines.Add(overlay); if (overlay != null) group.Children.Add(overlay);
+            outlines.Add(overlay); if (overlay != null) displayEdges.Group.Children.Add(overlay);
         }
         spread = explode ? span : 0;
-        scene.Children.Add(new ModelVisual3D { Content = group });
+        scene.Children.Add(new ModelVisual3D { Content = group }); displayEdges.Attach(scene);
     }
     void RenderScene()
     {
@@ -322,12 +327,20 @@ class AssemblyWindow : Workbench
         for (int i = 0; i < models.Count; i++)
         {
             var model = models[i];
-            model.Transform = new MatrixTransform3D(transforms[i]);
-            if (outlines[i] != null) outlines[i].Transform = model.Transform;
-            var mat = new MaterialGroup();
-            mat.Children.Add(new DiffuseMaterial(Paint(hits.Contains(i) ? "#DF4938" : at == i ? "#2288CE" : palette[Array.IndexOf(Keys, Parts[i].Key) % palette.Length])));
-            mat.Children.Add(new SpecularMaterial(Paint("#536472"), 36));
-            mat.Freeze(); model.Material = model.BackMaterial = mat;
+            if (model.Transform.Value != transforms[i])
+            {
+                model.Transform = new MatrixTransform3D(transforms[i]);
+                if (outlines[i] != null) outlines[i].Transform = model.Transform;
+            }
+            var tint = hits.Contains(i) ? "#DF4938" : at == i ? "#2288CE" : palette[Array.IndexOf(Keys, Parts[i].Key) % palette.Length];
+            if (!partMaterials.TryGetValue(tint, out var mat))
+            {
+                mat = new MaterialGroup();
+                mat.Children.Add(new DiffuseMaterial(Paint(tint)));
+                mat.Children.Add(new SpecularMaterial(Paint("#536472"), 36));
+                mat.Freeze(); partMaterials.Add(tint, mat);
+            }
+            if (model.Material != mat) model.Material = model.BackMaterial = mat;
         }
     }
     void View(double a, double e) { az = a; el = e; Fit(); }

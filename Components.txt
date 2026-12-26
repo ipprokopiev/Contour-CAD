@@ -1,4 +1,4 @@
-Contour CAD 0.9.5 • Windows x64
+Contour CAD 0.9.6 • Windows x64
 The application uses Open CASCADE Technology (OCCT), copyright Open CASCADE SAS and other contributors, under GNU LGPL 2.1 with the Open CASCADE exception. See runtime/LICENSE_LGPL_21.txt and runtime/OCCT_LGPL_EXCEPTION.txt.
 OCCT sources: https://github.com/Open-Cascade-SAS/OCCT
 The native libraries are dynamically loaded from runtime/cadquery_ocp_novtk.libs and may be replaced by a compatible build. The separate Python process communicates via JSON.

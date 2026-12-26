@@ -3,13 +3,7 @@ using System.Text.Json;
 
 record Body(string Data, double Volume, double[] XYZ, int[] Indices, double[][] Edges, FaceInfo[] Faces, double[] Bounds)
 {
-    public MeshGeometry3D Mesh()
-    {
-        var m = new MeshGeometry3D();
-        for (int i = 0; i < XYZ.Length; i += 3) m.Positions.Add(new(XYZ[i], XYZ[i + 1], XYZ[i + 2]));
-        m.TriangleIndices = new Int32Collection(Indices);
-        m.Freeze(); return m;
-    }
+    public MeshGeometry3D Mesh() => DisplayGeometry.For(this).Surface(this);
     public void STL(string file)
     {
         var tmp = file + Guid.NewGuid() + ".tmp";

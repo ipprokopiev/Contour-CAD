@@ -10,22 +10,8 @@ partial class Studio
     readonly OrthographicCamera camera = new() { UpDirection = new(0, 0, 1), NearPlaneDistance = .00001, FarPlaneDistance = 1e8 };
     readonly Canvas cube = new() { Width = 134, Height = 136, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10) };
     bool outlines = true;
+    readonly EdgeLayer sceneEdges = new();
     readonly Canvas axes = new() { Width = 92, Height = 92, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(10), IsHitTestVisible = false };
-    void Triad(Vector3D right, Vector3D up)
-    {
-        axes.Children.Clear();
-        void Axis(Vector3D d, string label, string color)
-        {
-            double x = Vector3D.DotProduct(d, right), y = -Vector3D.DotProduct(d, up);
-            var brush = B(color);
-            axes.Children.Add(new System.Windows.Shapes.Line { X1 = 45, Y1 = 45, X2 = 45 + x * 32, Y2 = 45 + y * 32, Stroke = brush, StrokeThickness = 2.5 });
-            var t = new TextBlock { Text = label, Foreground = brush, FontWeight = FontWeights.Bold, FontSize = 12 };
-            Canvas.SetLeft(t, 41 + 40 * x); Canvas.SetTop(t, 37 + 40 * y); axes.Children.Add(t);
-        }
-        Axis(new(1, 0, 0), "X", dark ? "#FF8066" : "#CB463D");
-        Axis(new(0, 1, 0), "Y", dark ? "#6CEAA0" : "#26954F");
-        Axis(new(0, 0, 1), "Z", dark ? "#75B9FF" : "#1778D0");
-    }
     void Navigation()
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal };
@@ -35,7 +21,8 @@ partial class Studio
             Background = Paper,
             BorderBrush = Line,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(12), Padding = new Thickness(4,1,4,1),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(4, 1, 4, 1),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Bottom,
             Margin = new Thickness(0, 0, 0, 14)
@@ -68,7 +55,7 @@ partial class Studio
         bounds = Rect3D.Empty;
         for (int i = 0; i < meshes.Length; i++) if (!hidden.Contains(i)) bounds.Union(meshes[i].Bounds);
         span = Math.Max(.001, Math.Max(bounds.SizeX, Math.Max(bounds.SizeY, bounds.SizeZ)));
-        picks.Clear();
+        picks.Clear(); sceneEdges.Reset();
         var group = new Model3DGroup();
         group.Children.Add(new AmbientLight(Color.FromRgb(96, 105, 121)));
         group.Children.Add(new DirectionalLight(Colors.White, new(-.45, .65, -1)));
@@ -81,17 +68,40 @@ partial class Studio
             mat.Children.Add(new SpecularMaterial(B("#586877"), 28));
             var obj = new GeometryModel3D(meshes[i], mat); picks[obj] = i; group.Children.Add(obj);
             if (i == active && Picked != null) Highlight(group, i);
-            if (outlines) DrawEdges(group, i, false);
+            if (outlines) DrawEdges(sceneEdges.Group, i, false);
             if (i == active && edges.Count > 0) DrawEdges(group, i, true);
         }
-        var view = new Viewport3D { Camera = camera };
+        var view = new Viewport3D { Camera = camera, IsHitTestVisible = false };
         view.Children.Add(new ModelVisual3D { Content = group });
+        sceneEdges.Attach(view);
         var panel = new Grid { Background = Brushes.Transparent, Focusable = true };
         panel.Children.Add(ground); panel.Children.Add(view); stage.Children.Add(panel); stage.Children.Add(annotations); stage.Children.Add(cube); Navigation();
-        Point last = new(), first = new(); bool moving = false;
+        int hotBody = -1, hotFace = -1;
+        var hover = new Model3DGroup(); group.Children.Add(hover);
+        Point last = new(), first = new(), pointer = new(); bool moving = false;
+        // A high-polling mouse can deliver many events between two visible frames.
+        // Accumulate all deltas but perform only the latest camera/hover update.
+        bool pending = false, navigation = false;
+        void Flush(object sender, EventArgs args)
+        {
+            if (!pending) return;
+            CompositionTarget.Rendering -= Flush;
+            pending = false;
+            if (!model || panel.Parent != stage) return;
+            if (navigation) Orbit();
+            else if (panel.IsMouseOver && !panel.IsMouseCaptured && !sceneEdges.Moving) Hover(pointer);
+        }
+        void Schedule(bool changeCamera)
+        {
+            navigation = changeCamera || (pending && navigation);
+            if (pending) return;
+            pending = true;
+            CompositionTarget.Rendering += Flush;
+        }
+        panel.Unloaded += (_, _) => { CompositionTarget.Rendering -= Flush; pending = false; };
         panel.MouseDown += (_, e) =>
         {
-            panel.Focus(); first = last = e.GetPosition(panel);
+            Flush(null, null); sceneEdges.Restore(); panel.Focus(); first = last = e.GetPosition(panel);
             if (e.ChangedButton == MouseButton.Right)
             {
                 SceneMenu(); return;
@@ -99,39 +109,41 @@ partial class Studio
             moving = e.ChangedButton == MouseButton.Middle && !Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
             panel.CaptureMouse();
         };
-        int hotBody = -1, hotFace = -1;
-        var hover = new Model3DGroup(); group.Children.Add(hover);
         void ClearHover() { foreach (var child in hover.Children.OfType<GeometryModel3D>()) picks.Remove(child); hover.Children.Clear(); hotFace = hotBody = -1; status.Text = Hint(); }
+        panel.LostMouseCapture += (_, _) => { Flush(null, null); sceneEdges.Restore(); };
         panel.MouseLeave += (_, _) => ClearHover();
+        void Hover(Point point)
+        {
+            if (VisualTreeHelper.HitTest(view, point) is RayMeshGeometry3DHitTestResult h && h.ModelHit is GeometryModel3D g && picks.TryGetValue(g, out var bodyId) && ((MeshGeometry3D)g.Geometry).Positions == meshes[bodyId].Positions)
+            {
+                int f = Array.FindIndex(bodies[bodyId].Faces, x => h.VertexIndex1 >= x.Start && h.VertexIndex1 < x.End);
+                if (f == hotFace && bodyId == hotBody) return;
+                ClearHover();
+                if (f >= 0)
+                {
+                    hotFace = f; hotBody = bodyId;
+                    var info = bodies[bodyId].Faces[f];
+                    status.Text = BodyName(bodyId) + "   /   " + L("Стена ", "Face ") + (f + 1) + (info.Kind == "plane" ? L("   ·   Равнинна", "   ·   Planar") : info.Kind == "cylinder" ? $"   ·   Ø {2 * info.Radius:0.###} mm" : "");
+                    if ((bodyId != active || picked != f) && meshes[bodyId].TriangleIndices.Count < 150000)
+                    {
+                        var geo = DisplayGeometry.Face(bodies[bodyId], info, meshes[bodyId].Positions);
+                        var obj = new GeometryModel3D(geo, new DiffuseMaterial(B("#59C7F4FF")));
+                        var delta = -camera.LookDirection; delta.Normalize();
+                        obj.Transform = new TranslateTransform3D(delta * (span * .00008));
+                        picks[obj] = bodyId; hover.Children.Add(obj);
+                    }
+                }
+            }
+            else if (hotFace != -1) ClearHover();
+        }
         panel.MouseMove += (_, e) =>
         {
             if (!panel.IsMouseCaptured)
             {
-                if (VisualTreeHelper.HitTest(view, e.GetPosition(panel)) is RayMeshGeometry3DHitTestResult h && h.ModelHit is GeometryModel3D g && picks.TryGetValue(g, out var bodyId) && ((MeshGeometry3D)g.Geometry).Positions == meshes[bodyId].Positions)
-                {
-                    int f = Array.FindIndex(bodies[bodyId].Faces, x => h.VertexIndex1 >= x.Start && h.VertexIndex1 < x.End);
-                    if (f == hotFace && bodyId == hotBody) return;
-                    ClearHover();
-                    if (f >= 0)
-                    {
-                        hotFace = f; hotBody = bodyId;
-                        var info = bodies[bodyId].Faces[f];
-                        status.Text = BodyName(bodyId) + "   /   " + L("Стена ", "Face ") + (f + 1) + (info.Kind == "plane" ? L("   ·   Равнинна", "   ·   Planar") : info.Kind == "cylinder" ? $"   ·   Ø {2 * info.Radius:0.###} mm" : "");
-                        if ((bodyId != active || picked != f) && meshes[bodyId].TriangleIndices.Count < 150000)
-                        {
-                            var geo = new MeshGeometry3D { Positions = meshes[bodyId].Positions };
-                            foreach (int j in meshes[bodyId].TriangleIndices) if (j >= info.Start && j < info.End) geo.TriangleIndices.Add(j);
-                            var obj = new GeometryModel3D(geo, new DiffuseMaterial(B("#59C7F4FF")));
-                            var delta = -camera.LookDirection; delta.Normalize();
-                            obj.Transform = new TranslateTransform3D(delta * (span * .00008));
-                            picks[obj] = bodyId; hover.Children.Add(obj);
-                        }
-                    }
-                }
-                else if (hotFace != -1) ClearHover();
-                return;
+                pointer = e.GetPosition(panel); Schedule(false); return;
             }
             if (hotFace != -1) ClearHover();
+            sceneEdges.Navigate();
             var p = e.GetPosition(panel);
             if (moving)
             {
@@ -143,7 +155,7 @@ partial class Studio
             {
                 yaw -= (p.X - last.X) * .009; pitch = Math.Clamp(pitch + (p.Y - last.Y) * .009, -1.57079, 1.57079);
             }
-            last = p; Orbit();
+            last = p; Schedule(true);
         };
         panel.MouseUp += (_, e) =>
         {
@@ -162,7 +174,7 @@ partial class Studio
                 ShowScene(false);
             }
         };
-        panel.MouseWheel += (_, e) => { zoom = Math.Clamp(zoom * Math.Pow(.86, e.Delta / 120d), .015, 15); Orbit(); };
+        panel.MouseWheel += (_, e) => { if (hotFace != -1) ClearHover(); sceneEdges.Navigate(true); zoom = Math.Clamp(zoom * Math.Pow(.86, e.Delta / 120d), .015, 15); Schedule(true); };
         panel.SizeChanged += (_, _) => { if (model) { calculateFit = true; Orbit(); } };
         if (fit) View(-.785, .615); else Orbit();
         Refresh();
@@ -197,30 +209,8 @@ partial class Studio
     internal static GeometryModel3D OutlineModel(Body body, double span, HashSet<int> selectedEdges = null)
     {
         bool highlight = selectedEdges != null;
-        var m = new MeshGeometry3D(); var lines = body.Edges;
-        double r = span * (highlight ? .0055 : .0021);
-        for (int i = 0; i < lines.Length; i++)
-        {
-            if (highlight && !selectedEdges.Contains(i)) continue;
-            var line = lines[i];
-            if (m.Positions.Count > 240000) break;
-            for (int j = 3; j < line.Length; j += 3)
-            {
-                Point3D a = new(line[j - 3], line[j - 2], line[j - 1]), b = new(line[j], line[j + 1], line[j + 2]);
-                var n = b - a; if (n.Length < 1e-10) continue; n.Normalize();
-                var u = Vector3D.CrossProduct(n, Math.Abs(n.Z) < .9 ? new(0, 0, 1) : new Vector3D(1, 0, 0)); u.Normalize(); u *= r;
-                var v = Vector3D.CrossProduct(n, u);
-                int start = m.Positions.Count;
-                foreach (var d in new[] { u, v, -u, -v }) { m.Positions.Add(a + d); m.Positions.Add(b + d); }
-                for (int k = 0; k < 8; k += 2)
-                {
-                    int h = start + k, l = start + (k + 2) % 8;
-                    foreach (var idx in new[] { h, l, l + 1, h, l + 1, h + 1 }) m.TriangleIndices.Add(idx);
-                }
-            }
-        }
-        if (m.Positions.Count == 0) return null;
-        m.Freeze();
+        var m = DisplayGeometry.For(body).Outline(body, span, selectedEdges);
+        if (m == null) return null;
         var mat = new DiffuseMaterial(B(highlight ? "#FF9800" : "#233D53"));
         return new GeometryModel3D(m, mat) { BackMaterial = mat };
     }
@@ -240,39 +230,4 @@ partial class Studio
         DrawGround(v); Dimensions3D(right, up, v); Cube(v);
     }
     void Cube(Vector3D v) => NavCube(v, cube, yaw, View);
-    internal void NavCube(Vector3D v, Canvas cube, double yaw, Action<double, double> View)
-    {
-        cube.Children.Clear();
-        var right = new Vector3D(-Math.Sin(yaw), Math.Cos(yaw), 0);
-        var up = Vector3D.CrossProduct(v, right); if (cube == this.cube) Triad(right, up);
-        Point P(Vector3D a) => new(66 + Vector3D.DotProduct(a, right) * 32, 61 - Vector3D.DotProduct(a, up) * 32);
-        var xyz = new[] { new Vector3D(1, 0, 0), new(0, 1, 0), new(0, 0, 1) };
-        for (int i = 0; i < 3; i++)
-        {
-            double d = Vector3D.DotProduct(v, xyz[i]); if (Math.Abs(d) < .005) continue;
-            bool pos = d > 0; int axis = i;
-            var n = xyz[i] * Math.Sign(d); var a = xyz[(i + 1) % 3]; var b = xyz[(i + 2) % 3];
-            var poly = new Polygon
-            {
-                Points = new PointCollection { P(n + a + b), P(n - a + b), P(n - a - b), P(n + a - b) },
-                Fill = B(i == 2 ? "#F9FCFF" : i == 1 ? "#CDDEEA" : "#A7BDD2"),
-                Stroke = B("#5D788F"),
-                StrokeThickness = 1,
-                Cursor = Cursors.Hand
-            };
-            var brush = poly.Fill;
-            poly.MouseEnter += (_, _) => poly.Fill = B("#77CDF7"); poly.MouseLeave += (_, _) => poly.Fill = brush;
-            poly.MouseLeftButtonDown += (_, _) =>
-            {
-                if (axis == 2) View(-Math.PI / 2, pos ? 1.57079 : -1.57079);
-                else View(axis == 0 ? (pos ? 0 : Math.PI) : (pos ? Math.PI / 2 : -Math.PI / 2), 0);
-            };
-            cube.Children.Add(poly);
-            if (Math.Abs(d) < .4) continue;
-            string face = i == 2 ? (pos ? L("ГОРЕ", "TOP") : L("ДОЛУ", "BASE")) : i == 1 ? (pos ? L("ОТЗАД", "BACK") : L("ОТПРЕД", "FRONT")) : (pos ? L("ДЯСНО", "RIGHT") : L("ЛЯВО", "LEFT"));
-            var t = new TextBlock { Text = face, FontSize = 8, FontWeight = FontWeights.Bold, IsHitTestVisible = false, Width = 44, TextAlignment = TextAlignment.Center, Foreground = B("#263D55") };
-            var c = P(n); Canvas.SetLeft(t, c.X - 22); Canvas.SetTop(t, c.Y - 5); cube.Children.Add(t);
-        }
-        var home = Btn(cube, "⌂   ISO", () => View(-.785, .615)); home.Padding = new Thickness(6, 1, 6, 1); Canvas.SetLeft(home, 34); Canvas.SetTop(home, 110);
-    }
 }

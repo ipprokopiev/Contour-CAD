@@ -2,7 +2,7 @@ using System.Windows.Media.Media3D;
 partial class CamWindow
 {
     readonly Grid host = new() { ClipToBounds = true };
-    readonly Viewport3D viewport = new();
+    readonly Viewport3D viewport = new() { IsHitTestVisible = false };
     readonly OrthographicCamera cam = new() { NearPlaneDistance = .01, FarPlaneDistance = 1e8, UpDirection = new(0, 0, 1) };
     readonly Canvas cube = new() { Width = 134, Height = 136, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(4) };
     readonly TextBlock legend = new() { Margin = new Thickness(14, 14, 0, 0), VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left, FontSize = 12, IsHitTestVisible = false };

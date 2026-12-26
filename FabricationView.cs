@@ -6,7 +6,8 @@ partial class MetalWindow
     readonly Grid host = new() { ClipToBounds = true };
     readonly OrthographicCamera cam = new() { NearPlaneDistance = .01, FarPlaneDistance = 1e8, UpDirection = new(0, 0, 1) };
     readonly Canvas cube = new() { Width = 134, Height = 136, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(5) };
-    readonly Viewport3D scene = new();
+    readonly EdgeLayer displayEdges = new();
+    readonly Viewport3D scene = new() { IsHitTestVisible = false };
     readonly List<GeometryModel3D> models = [];
     readonly Canvas blank = new() { Width = 840, Height = 610 };
     readonly Viewbox flatView = new() { Margin = new Thickness(10) };
@@ -32,9 +33,10 @@ partial class MetalWindow
         {
             if (cube.IsMouseOver || nav.IsMouseOver || Mouse.Captured is System.Windows.Controls.Primitives.Thumb) return;
             if (placing && flat && e.ChangedButton is MouseButton.Left or MouseButton.Right) { PlaceHole(e.GetPosition(blank), e.ChangedButton == MouseButton.Right); e.Handled = true; return; }
-            prev = e.GetPosition(host); host.CaptureMouse();
+            displayEdges.Restore(); prev = e.GetPosition(host); host.CaptureMouse();
             if (frame && e.ChangedButton == MouseButton.Left && VisualTreeHelper.HitTest(scene, prev) is RayMeshGeometry3DHitTestResult hit && hit.ModelHit is GeometryModel3D gm) Highlight(models.IndexOf(gm));
         };
+        host.LostMouseCapture += (_, _) => displayEdges.Restore();
         host.MouseUp += (_, _) => host.ReleaseMouseCapture();
         host.MouseLeave += (_, _) => guide.Data = null;
         host.MouseMove += (_, e) =>
@@ -46,6 +48,7 @@ partial class MetalWindow
             if (!host.IsMouseCaptured) return;
             var now = e.GetPosition(host); var d = now - prev; prev = now;
             if (flat) { var m = sheetTransform.Matrix; m.Translate(d.X, d.Y); sheetTransform.Matrix = m; return; }
+            displayEdges.Navigate();
             if (e.MiddleButton == MouseButtonState.Pressed)
             {
                 var right = Vector3D.CrossProduct(cam.LookDirection, cam.UpDirection); right.Normalize();
@@ -63,7 +66,7 @@ partial class MetalWindow
                 var p = e.GetPosition(flatView); var m = sheetTransform.Matrix;
                 if (m.M11 * k > .25 && m.M11 * k < 15) { m.ScaleAtPrepend(k, k, p.X, p.Y); sheetTransform.Matrix = m; }
             }
-            else cam.Width = Math.Clamp(cam.Width / k, .01, 1e7);
+            else { displayEdges.Navigate(true); cam.Width = Math.Clamp(cam.Width / k, .01, 1e7); }
         };
         host.SizeChanged += (_, _) => { if (!flat) FitModel(); };
     }
@@ -107,7 +110,7 @@ partial class MetalWindow
     }
     void DrawSolid()
     {
-        scene.Children.Clear(); models.Clear();
+        scene.Children.Clear(); models.Clear(); displayEdges.Reset();
         var group = new Model3DGroup();
         group.Children.Add(new AmbientLight(Color.FromRgb(112, 121, 133)));
         group.Children.Add(new DirectionalLight(Colors.White, new(-.45, .65, -1)));
@@ -118,9 +121,9 @@ partial class MetalWindow
             var model = new GeometryModel3D { Geometry = mesh }; models.Add(model); group.Children.Add(model);
             var b = mesh.Bounds;
             var outline = Studio.OutlineModel(body, Math.Max(b.SizeX, Math.Max(b.SizeY, b.SizeZ)) * .66);
-            if (outline != null) group.Children.Add(outline);
+            if (outline != null) displayEdges.Group.Children.Add(outline);
         }
-        Highlight(-1); scene.Children.Add(new ModelVisual3D { Content = group }); FitModel();
+        Highlight(-1); scene.Children.Add(new ModelVisual3D { Content = group }); displayEdges.Attach(scene); FitModel();
     }
     void DrawFlat()
     {

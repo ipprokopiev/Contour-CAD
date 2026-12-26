@@ -49,15 +49,16 @@ partial class Studio
     void Highlight(Model3DGroup group, int i)
     {
         var f = Picked; var original = meshes[i];
-        var selectedMesh = new MeshGeometry3D { Positions = original.Positions };
-        var remaining = new MeshGeometry3D { Positions = original.Positions };
-        foreach (int j in original.TriangleIndices)
-            (j >= f.Start && j < f.End ? selectedMesh : remaining).TriangleIndices.Add(j);
+        var body = bodies[i];
+        var selectedMesh = DisplayGeometry.Face(body, f, original.Positions);
+        int start = DisplayGeometry.FirstTriangle(body.Indices, f.Start), end = DisplayGeometry.FirstTriangle(body.Indices, f.End);
+        var data = new int[body.Indices.Length - (end - start)];
+        Array.Copy(body.Indices, data, start);
+        Array.Copy(body.Indices, end, data, start, body.Indices.Length - end);
+        var remaining = new MeshGeometry3D { Positions = original.Positions, TriangleIndices = new Int32Collection(data) };
+        remaining.Freeze();
         var baseObject = (GeometryModel3D)group.Children.Last(); baseObject.Geometry = remaining;
         var highlight = new GeometryModel3D(selectedMesh, new DiffuseMaterial(B("#42B4EF")));
         group.Children.Add(highlight); picks[highlight] = i;
     }
 }
-
-
-

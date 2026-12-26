@@ -26,6 +26,34 @@ static partial class Tests
             var folder = Path.Combine(Directory.GetCurrentDirectory(), "ContourTests-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);
             Directory.SetCurrentDirectory(folder);
+            if (Environment.GetCommandLineArgs().Contains("--viewport-ui"))
+            {
+                var app = new Studio { Opacity = 0, ShowInTaskbar = false, ShowActivated = false };
+                try
+                {
+                    app.Show(); app.VerifyViewport(Check);
+                    PumpUntil(() => app.IsLoaded);
+                    app.UpdateLayout();
+                    var width = app.ViewWidth;
+                    for (int i = 0; i < 5; i++) app.Wheel(120);
+                    Check(app.EdgesMoving);
+                    PumpUntil(() => !app.EdgesMoving);
+                    Check(Math.Abs(app.ViewWidth / width - Math.Pow(.86, 5)) < 1e-6);
+                    for (int i = 0; i < 5; i++) app.Wheel(-120);
+                    PumpUntil(() => !app.EdgesMoving);
+                    Check(Math.Abs(app.ViewWidth / width - 1) < 1e-6);
+                }
+                finally { app.Close(); }
+                File.WriteAllText("report.txt", checks + " checks passed"); return 0;
+            }
+            if (Environment.GetCommandLineArgs().Contains("--viewport"))
+            {
+                var app = new Studio();
+                try { app.VerifyViewport(Check); Render(app, "viewport.png"); }
+                finally { app.kernel.Dispose(); }
+                File.WriteAllText("report.txt", checks + " checks passed"); return 0;
+            }
+            if (Environment.GetCommandLineArgs().Contains("--bench-view")) { new Studio().BenchmarkView(); return 0; }
             if (Environment.GetCommandLineArgs().Contains("--updates") || Environment.GetCommandLineArgs().Contains("--live-update"))
             {
                 UpdateTests(Environment.GetCommandLineArgs().Contains("--live-update"));
@@ -188,6 +216,7 @@ static partial class Tests
             PrintTests(ui);
             PullTests();
             StartTests();
+            ui.VerifyViewport(Check);
             UpdateTests(false);
             k.Dispose();
             File.WriteAllText("report.txt", checks + " checks passed"); return 0;
