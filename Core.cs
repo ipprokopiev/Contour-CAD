@@ -35,7 +35,7 @@ partial class Studio : Window
         PreviewKeyDown += (_, e) => { if (!busy) Guard(() => KeyPress(e)); };
         Refresh();
     }
-    void Caption() => Title = "Contour CAD   0.9.3     /     " + (name == "" ? L("Без име", "Untitled") : name) + (Dirty ? "   *" : "");
+    void Caption() => Title = "Contour CAD   0.9.4     /     " + (name == "" ? L("Без име", "Untitled") : name) + (Dirty ? "   *" : "");
     internal Exception testFailure;
     internal bool testing;
     internal bool Busy => busy;
@@ -73,21 +73,9 @@ partial class Studio : Window
     internal void LoadDoc(Sketch sketch, string title = "") => LoadFrames([new(sketch, [], "Start", -1)], title);
     internal void LoadFrames(Frame[] history, string title)
     {
-        name = title; past.Clear(); future.Clear();
+        currentFile = null; name = title; past.Clear(); future.Clear();
         foreach (var f in history.SkipLast(1)) past.Push(f);
         saved = history.Last(); Restore(saved); saved = Current; board.Fit();
-    }
-    void Open()
-    {
-        var f = new OpenFileDialog { Filter = "Contour CAD / STEP|*.contour9;*.contour8;*.contour7;*.contour6;*.contour5;*.contour4;*.contour3;*.contour2;*.contour0;*.step;*.stp;*.stl;*.obj;*.3mf|Mesh · mm|*.stl;*.obj;*.3mf" };
-        if (f.ShowDialog(this) != true) return;
-        string path = f.FileName;
-        var ext = Path.GetExtension(path).ToLowerInvariant();
-        if (ext is ".stl" or ".obj" or ".3mf") { OpenPrint(path); return; }
-        if (ext is ".step" or ".stp") { Import(path); return; }
-        if (!Discard()) return;
-        if (ext is ".contour9" or ".contour8" or ".contour7" or ".contour6" or ".contour5" or ".contour4" or ".contour3") Work(() => Project.Read(path, kernel), frames => LoadFrames(frames, Path.GetFileName(path)));
-        else LoadDoc(Sketch.Read(path), Path.GetFileName(path));
     }
     void Import(string path = null)
     {
@@ -97,15 +85,6 @@ partial class Studio : Window
             if (f.ShowDialog(this) != true) return; path = f.FileName;
         }
         Work(() => kernel.Import(path), items => ChangeBodies("Import", items));
-    }
-    void Save()
-    {
-        var f = new SaveFileDialog { Filter = "Contour CAD 0.9.3|*.contour9", FileName = Path.GetFileNameWithoutExtension(name) };
-        if (f.ShowDialog(this) == true)
-        {
-            Project.Save(f.FileName, past.Reverse().Append(Current));
-            saved = Current; name = Path.GetFileName(f.FileName); Refresh();
-        }
     }
     void Export(bool step)
     {
@@ -190,7 +169,17 @@ partial class Studio : Window
         var app = new Application();
         var studio = new Studio();
         if (args.Contains("--demo-pull")) studio.Loaded += (_, _) => studio.OpenExample("PullPlates");
-        if (args.Contains("--demo-sheet")) studio.Loaded += (_, _) => studio.OpenExample("Enclosure");
+        else if (args.Contains("--demo-sheet")) studio.Loaded += (_, _) => studio.OpenExample("Enclosure");
+        else
+        {
+            studio.layout.IsEnabled = false;
+            studio.ContentRendered += Start;
+            void Start(object sender, EventArgs e)
+            {
+                studio.ContentRendered -= Start;
+                studio.Welcome(true);
+            }
+        }
         return app.Run(studio);
     }
 }

@@ -150,14 +150,20 @@ class Kernel : IDisposable
     }
     public static void Atomic(string path, byte[] bytes)
     {
-        var tmp = path + Guid.NewGuid() + ".tmp"; File.WriteAllBytes(tmp, bytes); File.Move(tmp, path, true);
+        Atomic(path, bytes, true);
+    }
+    public static void Atomic(string path, byte[] bytes, bool overwrite)
+    {
+        var tmp = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path)), Guid.NewGuid() + ".tmp");
+        try { File.WriteAllBytes(tmp, bytes); File.Move(tmp, path, overwrite); }
+        finally { if (File.Exists(tmp)) File.Delete(tmp); }
     }
 }
 record Frame(Sketch Sketch, Body[] Bodies, string Op, int Active, Design Plan = null);
 record Entry(Sketch Sketch, int[] Ids, string Op, int Active, Variable[] Variables = null, int[] Steps = null, string[] Keys = null, Variant[] Variants = null, Occurrence[] Parts = null, SheetSettings Sheet = null, SheetSettings AssemblySheet = null, CamJob Cam = null, PrintJob Print = null);
 record Project(int Version, string[] Data, Entry[] History, Feature[] Catalog = null)
 {
-    public static void Save(string path, IEnumerable<Frame> frames)
+    public static void Save(string path, IEnumerable<Frame> frames, bool overwrite = true)
     {
         var pool = new List<string>();
         int Id(Body b) { int i = pool.IndexOf(b.Data); if (i >= 0) return i; pool.Add(b.Data); return pool.Count - 1; }
@@ -167,7 +173,7 @@ record Project(int Version, string[] Data, Entry[] History, Feature[] Catalog = 
         var rows = frames.Select(f => new Entry(f.Sketch, f.Bodies.Select(Id).ToArray(), f.Op, f.Active, f.Plan?.Variables, f.Plan?.Steps.Select(Ref).ToArray(), f.Plan?.Keys, f.Plan?.Variants, f.Plan?.Parts, f.Plan?.Sheet, f.Plan?.AssemblySheet, f.Plan?.Cam, f.Plan?.Print)).ToArray();
         var bytes = JsonSerializer.SerializeToUtf8Bytes(new Project(9, pool.ToArray(), rows, catalog.ToArray()));
         if (bytes.Length > 80000000) throw new InvalidDataException("limit");
-        Kernel.Atomic(path, bytes);
+        Kernel.Atomic(path, bytes, overwrite);
     }
     public static Frame[] Read(string path, Kernel kernel)
     {

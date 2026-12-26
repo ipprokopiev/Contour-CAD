@@ -120,9 +120,9 @@ partial class Studio
         if (!File.Exists(path)) path = Path.ChangeExtension(path, ".contour4");
         Work(() => Project.Read(path, kernel), frames =>
         {
-            LoadFrames(frames, Path.GetFileName(path));
+            Adopt(frames, path);
             if (id == "PullPlates") ShowModel();
-            if (id == "Enclosure") Dispatcher.BeginInvoke(new Action(()=>OpenMetal(false)));
+            if (id == "Enclosure") Dispatcher.BeginInvoke(new Action(() => OpenMetal(false)));
         });
     }
     void Browser()
@@ -222,14 +222,16 @@ partial class Studio
         layout.Background = Line; top.Background = B("#182939"); tabs.Background = Soft;
         tools.Background = tree.Background = inspector.Background = historyBar.Background = Paper; foot.Background = Soft;
         coords.Foreground = status.Foreground = Muted;
-        var title = Label(top, "◈   CONTOUR   /   0.9.3", true, "#FFFFFF"); title.Margin = new Thickness(13, 10, 20, 7);
-        Btn(top, L("Нов", "New"), () => { if (Discard()) LoadDoc(Sketch.Empty); }, tip: "Ctrl + N");
+        var title = Label(top, "◈   CONTOUR   /   0.9.4", true, "#FFFFFF"); title.Margin = new Thickness(13, 10, 20, 7);
+        Btn(top, L("Нов", "New"), () => Welcome(false), tip: "Ctrl + N");
         Btn(top, L("Отвори", "Open"), Open, tip: "Ctrl + O");
-        Btn(top, L("Запиши", "Save"), Save, tip: "Ctrl + S");
+        var save = Btn(top, L("Запиши", "Save"), Save, tip: "Ctrl + S  ·  " + L("Запиши като", "Save as") + "  Ctrl + Shift + S");
+        save.ContextMenu = new ContextMenu();
+        Item(save.ContextMenu, L("Запиши като…", "Save as…"), SaveAs);
         Btn(top, "↶", () => History(false), tip: "Ctrl + Z").IsEnabled = past.Count != 0;
         Btn(top, "↷", () => History(true), tip: "Ctrl + Y").IsEnabled = future.Count != 0;
         Btn(top, L("Примери  ▾", "Examples  ▾"), Examples);
-        Btn(top, L("↓  Обновления", "↓  Updates"), ShowUpdates, tip: L("Провери за нова версия в GitHub","Check GitHub for a new version"));
+        Btn(top, L("↓  Обновления", "↓  Updates"), ShowUpdates, tip: L("Провери за нова версия в GitHub", "Check GitHub for a new version"));
         Btn(top, en ? "Български" : "English", () => { en = !en; if (model) ShowScene(false); else Refresh(); });
         Btn(top, dark ? L("☀  Светла", "☀  Light") : L("◐  Тъмна", "◐  Dark"), () => { dark = !dark; if (model) ShowScene(false); else Refresh(); });
         var document = Label(top, "    ◇   " + (name == "" ? L("Без име", "Untitled") : name) + (Dirty ? "   *" : "") + "      ", true);

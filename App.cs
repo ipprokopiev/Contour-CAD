@@ -33,6 +33,7 @@ partial class Studio : Window
     void KeyPress(KeyEventArgs e)
     {
         bool editing = Keyboard.FocusedElement is TextBox;
+        if (e.Key == Key.S && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)) { e.Handled = true; SaveAs(); return; }
         if (e.Key == Key.P && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; ParametersDialog(); return; }
         if (Keyboard.FocusedElement is TextBox { AcceptsReturn: true } && e.Key == Key.Enter) return;
         if (!editing && e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.None) { Search(); e.Handled = true; return; }
@@ -48,7 +49,7 @@ partial class Studio : Window
             {
                 case Key.S: Save(); break;
                 case Key.O: Open(); break;
-                case Key.N: if (Discard()) LoadDoc(Sketch.Empty); break;
+                case Key.N: Welcome(false); break;
                 case Key.Z: History(false); break;
                 case Key.Y: History(true); break;
                 default: return;

@@ -1,12 +1,20 @@
 # Contour CAD
 
-**Windows x64 · Български / English · 0.9.3**
+**Windows x64 · Български / English · 0.9.4**
 
 [Изтегляне за Windows / Download for Windows](https://github.com/ipprokopiev/Contour-CAD/releases/latest) · [Ръководство](Readme-BG.txt) · [Build and tests](Build.txt) · [Components](Components.txt)
 
 Contour CAD е настолно приложение за параметрично 3D моделиране, технически чертежи, сглобки и подготовка за 3D печат. Проектите се съхраняват локално.
 
 ![Contour CAD — подготовка на детайли за 3D печат](docs/print.png)
+
+## Начален прозорец / Start window
+
+Изберете работна среда и въведете уникално име за нов проект. Последните 12 проекта се отварят от миниатюрите под формуляра. При празна история там има примери.
+
+Choose a sketch, part, sheet metal, frame or 3D print project. Select a folder and enter a valid, unused name. The file is created immediately. Save later edits with **Ctrl+S** and save a copy with **Ctrl+Shift+S**. Use **Ctrl+N** to return to the start window. The local recent list stores paths, timestamps and previews under the current Windows profile. Right-click a recent entry to forget it without deleting the project.
+
+![Contour CAD start window](docs/start.png)
 
 ## Ламарина / Sheet metal
 

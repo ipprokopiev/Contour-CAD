@@ -35,6 +35,14 @@ static partial class Tests
             {
                 PullTests(); File.WriteAllText("report.txt",checks+" checks passed"); return 0;
             }
+            if (Environment.GetCommandLineArgs().Contains("--start-ui"))
+            {
+                ModalTests();File.WriteAllText("report.txt",checks+" checks passed");return 0;
+            }
+            if (Environment.GetCommandLineArgs().Contains("--start"))
+            {
+                StartTests();File.WriteAllText("report.txt",checks+" checks passed");return 0;
+            }
             if (Environment.GetCommandLineArgs().Contains("--parameters"))
             {
                 var studio = new Studio();
@@ -179,6 +187,7 @@ static partial class Tests
             CamTests(ui);
             PrintTests(ui);
             PullTests();
+            StartTests();
             UpdateTests(false);
             k.Dispose();
             File.WriteAllText("report.txt", checks + " checks passed"); return 0;
