@@ -194,10 +194,10 @@ static class MeshIO
         var text = new StringBuilder(); int offset = 1;
         if (kind == "stl")
         {
-            byte[] header = new byte[80]; Encoding.ASCII.GetBytes("Contour CAD 0.9.4 | units=mm").CopyTo(header, 0); bin.Write(header); bin.Write(items.Sum(i => i.Mesh.Count));
+            byte[] header = new byte[80]; Encoding.ASCII.GetBytes("Contour CAD 0.9.5 | units=mm").CopyTo(header, 0); bin.Write(header); bin.Write(items.Sum(i => i.Mesh.Count));
         }
         else if (kind == "ascii") text.AppendLine("solid Contour_mm");
-        else if (kind == "obj") text.AppendLine("# Contour CAD 0.9.4 | units=mm");
+        else if (kind == "obj") text.AppendLine("# Contour CAD 0.9.5 | units=mm");
         else Check(false);
         foreach (var item in items)
         {
@@ -237,7 +237,7 @@ static class MeshIO
             void Start(string tag) => w.WriteStartElement(tag, Core.NamespaceName);
             void End() => w.WriteEndElement();
             void Attr(string attr, object value) => w.WriteAttributeString(attr, Convert.ToString(value, Inv));
-            Start("model"); Attr("unit", "millimeter"); Start("metadata"); Attr("name", "Application"); w.WriteString("Contour CAD 0.9.4"); End();
+            Start("model"); Attr("unit", "millimeter"); Start("metadata"); Attr("name", "Application"); w.WriteString("Contour CAD 0.9.5"); End();
             Start("resources"); Start("basematerials"); Attr("id", 1);
             foreach (string c in Colors) { Start("base"); Attr("name", c); Attr("displaycolor", c); End(); }
             End();

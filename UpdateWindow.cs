@@ -20,8 +20,11 @@ partial class Studio
             FontFamily = FontFamily,
             FontSize = 13
         };
-        var heading = Label(panel, "Contour CAD   /   " + Release.Installed, true);
-        heading.FontSize = 21;
+        StyleWindow(dialog);
+        var header = new StackPanel { Orientation = Orientation.Horizontal };
+        panel.Children.Add(header); header.Children.Add(Mark(36));
+        var heading = Label(header, "Contour CAD   " + Release.Installed, true);
+        heading.FontSize = 21; heading.Margin = new Thickness(10, 3, 0, 3);
         var info = Label(panel, ""); info.MinHeight = 62; info.MaxHeight = 135; info.TextWrapping = TextWrapping.Wrap;
         var progress = new ProgressBar { Minimum = 0, Maximum = 100, Height = 5, Margin = new Thickness(6, 4, 6, 16) };
         panel.Children.Add(progress);
@@ -105,5 +108,3 @@ partial class Studio
         dialog.ShowDialog();
     }
 }
-
-

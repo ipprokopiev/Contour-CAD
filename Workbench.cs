@@ -11,42 +11,43 @@ class Workbench : Window
     protected bool running;
     protected string T(string bg, string en) => app.en ? en : bg;
     protected static Brush Paint(string hex) => new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
-    protected Brush PanelColor => Paint(app.dark ? "#273747" : "#F9FBFC");
-    protected Brush TextColor => Paint(app.dark ? "#DFEBF4" : "#20374B");
-    protected Brush Accent => Paint(app.dark ? "#70C6FD" : "#096EA6");
+    protected Brush PanelColor => app.Paper;
+    protected Brush TextColor => app.Ink;
+    protected Brush Accent => app.AccentInk;
     protected void Docked(UIElement child, Dock side) { DockPanel.SetDock(child, side); root.Children.Add(child); }
     protected Workbench(Studio studio, string title)
     {
-        app = studio; Title = "Contour CAD   0.9.4    /    " + title;
+        app = studio; Title = "Contour CAD   0.9.5    /    " + title;
         Width = Math.Min(1380, SystemParameters.WorkArea.Width); Height = Math.Min(880, SystemParameters.WorkArea.Height);
         MinWidth = 950; MinHeight = 590; WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Content = root; root.Background = Paint(app.dark ? "#182431" : "#DCE5EC"); FontFamily = new FontFamily("Segoe UI"); FontSize = 13; UseLayoutRounding = true;
-        Background = Paint(app.dark ? "#182431" : "#DCE5EC"); Foreground = TextColor;
-        Docked(new Border { Background = Paint("#20364B"), Child = tools }, Dock.Top);
-        tools.Children.Add(new TextBlock { Text = title.ToUpperInvariant(), Margin = new Thickness(8, 0, 20, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.White, FontWeight = FontWeights.SemiBold });
-        status.Background = PanelColor; Docked(status, Dock.Bottom);
+        app.StyleWindow(this); Content = root; root.Background = Background = app.Soft; FontSize = 13;
+        Docked(new Border { Background = PanelColor, Child = tools, BorderBrush = app.Line, BorderThickness = new Thickness(0, 0, 0, 1) }, Dock.Top);
+        var mark = Studio.Mark(28); mark.Margin = new Thickness(4, 2, 8, 2); tools.Children.Add(mark);
+        tools.Children.Add(new TextBlock { Text = title, FontSize = 16, Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = TextColor, FontWeight = FontWeights.SemiBold });
+        status.Foreground = app.Muted;
+        status.Background = app.Soft; Docked(status, Dock.Bottom);
         Docked(new ScrollViewer { Background = PanelColor, Content = options, Width = 284, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, Dock.Right);
         Closing += (_, e) => e.Cancel = running;
     }
     protected Button Tool(Panel panel, string caption, Action action, bool primary = false)
     {
-        var b = new Button { Content = caption, Background = Paint(primary ? "#0075B8" : "#E1ECF5"), Foreground = primary ? Brushes.White : Paint("#183852"), FontSize = 12.5, BorderThickness = new Thickness(0), Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(2), Cursor = Cursors.Hand };
-        b.Click += (_, _) => { try { action(); } catch (Exception ex) { Error(ex); } };
+        var b = new Button { Content = caption, Background = primary ? app.PrimaryFill : app.Soft, Foreground = primary ? Brushes.White : TextColor, FontWeight = primary ? FontWeights.SemiBold : FontWeights.Normal, FontSize = 13, BorderThickness = new Thickness(0), Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(2), Cursor = Cursors.Hand };
+        Studio.Accessible(b, caption); b.Click += (_, _) => { try { action(); } catch (Exception ex) { Error(ex); } };
         panel.Children.Add(b); return b;
     }
     protected void Error(Exception ex) => MessageBox.Show(this, ex.Message, "Contour CAD", MessageBoxButton.OK, MessageBoxImage.Warning);
     protected void Heading(string text, Panel parent = null)
     {
-        (parent ?? options).Children.Add(new TextBlock { Text = text, Foreground = Accent, FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(2, 10, 0, 5), TextWrapping = TextWrapping.Wrap });
+        (parent ?? options).Children.Add(new TextBlock { Text = text, Foreground = TextColor, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(2, 10, 0, 5), TextWrapping = TextWrapping.Wrap });
     }
     protected ComboBox Choice(string[] names, int index = 0, Panel parent = null)
     {
-        var b = new ComboBox { ItemsSource = names, SelectedIndex = index, Padding = new Thickness(5, 4, 5, 4), Margin = new Thickness(2), Foreground = Brushes.Black };
+        var b = new ComboBox { ItemsSource = names, SelectedIndex = index, Padding = new Thickness(5, 4, 5, 4), Margin = new Thickness(2), Foreground = TextColor };
         (parent ?? options).Children.Add(b); return b;
     }
     protected TextBox Field(string text, Panel panel = null, int width = 0)
     {
-        var f = new TextBox { Text = text, MaxLength = 80, Padding = new Thickness(5, 4, 5, 4), Margin = new Thickness(2), Foreground = TextColor, Background = Paint(app.dark ? "#182634" : "#FFFFFF"), BorderBrush = Paint("#99AEBF") };
+        var f = new TextBox { Text = text, MaxLength = 80, Padding = new Thickness(5, 4, 5, 4), Margin = new Thickness(2), Foreground = TextColor, Background = PanelColor, BorderBrush = app.FieldLine };
         if (width > 0) f.Width = width; (panel ?? options).Children.Add(f); return f;
     }
     protected void Save(string ext, string title, byte[] content)

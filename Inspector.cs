@@ -5,9 +5,9 @@ partial class Studio
         var row = new DockPanel { Margin = new Thickness(10, 4, 10, 4) };
         properties.Children.Add(row);
         row.Children.Add(new TextBlock { Text = text, Width = 91, VerticalAlignment = VerticalAlignment.Center, Foreground = Ink });
-        var input = new TextBox { Text = value.ToString("R"), Padding = new Thickness(5, 4, 3, 4), BorderBrush = B("#BBCDDC") };
-        input.ToolTip = L("Израз или стойност. =25 фиксира размер. Ctrl+P отваря параметрите.", "Expression or value. =25 locks a dimension. Ctrl+P opens parameters.");
-        input.TextChanged += (_, _) => input.BorderBrush = Dimensions.Link(input.Text) != null ? B("#148A96") : B("#BBCDDC");
+        var input = new TextBox { Text = value.ToString("R"), Padding = new Thickness(5, 4, 3, 4), BorderBrush = FieldLine };
+        Accessible(input,text); input.ToolTip = L("Израз или стойност. =25 фиксира размер. Ctrl+P отваря параметрите.", "Expression or value. =25 locks a dimension. Ctrl+P opens parameters.");
+        input.TextChanged += (_, _) => input.BorderBrush = Dimensions.Link(input.Text) != null ? B("#148A96") : FieldLine;
         input.GotKeyboardFocus += (_, _) => input.SelectAll(); row.Children.Add(input); return input;
     }
     double Num(TextBox t)
@@ -47,7 +47,7 @@ partial class Studio
         var combo = new ComboBox { Margin = new Thickness(10, 4, 10, 6), Padding = new Thickness(6) };
         if (!circle)
         {
-            Label(properties, L("Зависимост", "Constraint"), true);
+            Accessible(combo, L("Зависимост", "Constraint")); Label(properties, L("Зависимост", "Constraint"), true);
             foreach (var r in rules) combo.Items.Add(r switch
             {
                 Rule.Horizontal => L("Хоризонтална", "Horizontal"),
@@ -120,6 +120,3 @@ partial class Studio
         Label(properties, L("Потвърдете с Enter преди смяна на избора.", "Press Enter before changing selection."));
     }
 }
-
-
-

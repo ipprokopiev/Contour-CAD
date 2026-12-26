@@ -60,7 +60,7 @@ partial class Studio
     {
         Label(properties, title);
         var c = new ComboBox { ItemsSource = values, SelectedIndex = chosen, Padding = new Thickness(7, 5, 7, 5), Margin = new Thickness(10, 2, 10, 5) };
-        properties.Children.Add(c); return c;
+        Accessible(c,title); properties.Children.Add(c); return c;
     }
     void PanelTools()
     {

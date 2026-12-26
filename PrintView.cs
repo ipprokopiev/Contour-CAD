@@ -11,7 +11,7 @@ partial class PrintWindow
     void InitScene()
     {
         root.Children.Add(host);
-        host.Background = new LinearGradientBrush(app.dark ? Color.FromRgb(28, 42, 58) : Color.FromRgb(212, 224, 235), app.dark ? Color.FromRgb(51, 66, 85) : Color.FromRgb(250, 252, 254), 90);
+        host.Background = app.StagePaint;
         scene.Camera = cam; host.Children.Add(scene); host.Children.Add(cube);
         var nav = new WrapPanel { Background = PanelColor, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 12) };
         host.Children.Add(nav);
@@ -137,5 +137,3 @@ partial class PrintWindow
         scene.Children.Add(new ModelVisual3D { Content = g }); Fit(zoomPart);
     }
 }
-
-

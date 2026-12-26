@@ -1,12 +1,20 @@
 # Contour CAD
 
-**Windows x64 · Български / English · 0.9.4**
+**Windows x64 · Български / English · 0.9.5**
 
 [Изтегляне за Windows / Download for Windows](https://github.com/ipprokopiev/Contour-CAD/releases/latest) · [Ръководство](Readme-BG.txt) · [Build and tests](Build.txt) · [Components](Components.txt)
 
 Contour CAD е настолно приложение за параметрично 3D моделиране, технически чертежи, сглобки и подготовка за 3D печат. Проектите се съхраняват локално.
 
 ![Contour CAD — подготовка на детайли за 3D печат](docs/print.png)
+
+## Интерфейс / Interface
+
+Сменяйте темата и езика от началния прозорец или горната лента. В редактора натиснете **S**, за да търсите команда, после **↑**, **↓** и **Enter** за избор.
+
+Switch between light and dark themes and Bulgarian and English without losing your new project settings. The command search shows available actions for the current workspace. Press **Esc** to close it.
+
+![Contour CAD dark theme](docs/dark.png)
 
 ## Начален прозорец / Start window
 

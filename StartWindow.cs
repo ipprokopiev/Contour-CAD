@@ -16,7 +16,7 @@ partial class Studio
         internal readonly TextBox fileBox = new() { MaxLength = 180 };
         internal Button create;
         TextBlock message, details, location, suffix;
-        ComboBox plane;
+        internal ComboBox plane;
         internal string directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Contour CAD");
         internal Frame[] Frames;
         internal string ChosenPath;
@@ -25,23 +25,23 @@ partial class Studio
         int planeIndex;
         bool loading;
         string T(string bg, string en) => ui.L(bg, en);
-        Brush Accent => B(ui.dark ? "#78C7FF" : "#006BA9");
-        Brush CanvasColor => B(ui.dark ? "#162636" : "#EFF4F8");
+        Brush Accent => ui.AccentInk;
+        Brush CanvasColor => B(ui.dark ? "#191B21" : "#F3F5F9");
         string[] Names => [T("2D скица", "2D sketch"), T("3D детайл", "3D part"), T("Ламарина", "Sheet metal"), T("Рамка", "Frame"), T("3D печат", "3D print")];
         internal StartWindow(Studio studio, bool first)
         {
             ui = studio; initial = first;
             Width = Math.Min(970, SystemParameters.WorkArea.Width - 24);
-            Height = Math.Min(715, SystemParameters.WorkArea.Height - 20);
+            Height = Math.Min(727, SystemParameters.WorkArea.Height - 20);
             MinWidth = Math.Min(760, Width); MinHeight = Math.Min(480, Height);
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             FontFamily = new FontFamily("Segoe UI"); FontSize = 14; UseLayoutRounding = true;
-            Content = root;
+            ui.StyleWindow(this); Content = root;
             Closing += (_, e) => e.Cancel = loading;
             Loaded += (_, _) => fileBox.Focus();
             PreviewKeyDown += (_, e) =>
             {
-                if (loading) return;
+                if (loading || plane?.IsDropDownOpen == true) return;
                 if (e.Key == Key.Escape) { Close(); e.Handled = true; }
                 if (e.Key == Key.O && Keyboard.Modifiers == ModifierKeys.Control) { Browse(); e.Handled = true; }
             };
@@ -64,8 +64,7 @@ partial class Studio
             {
                 Content = caption,
                 Foreground = primary ? Brushes.White : ui.Ink,
-                Background = primary ? B("#0075B8") : ui.Soft,
-                Template = FlatButton,
+                Background = primary ? ui.PrimaryFill : ui.Soft,
                 BorderThickness = new Thickness(0),
                 Padding = new Thickness(15, 9, 15, 9),
                 FontWeight = FontWeights.SemiBold,
@@ -81,16 +80,21 @@ partial class Studio
             Title = T("Начало", "Home") + "   ·   Contour CAD";
             root.Background = Background = CanvasColor; root.Children.Clear(); templates = new(); recentArea = new();
             if (fileBox.Parent is Panel old) old.Children.Remove(fileBox);
-            var head = new DockPanel { Background = B("#182E43"), LastChildFill = true };
+            var head = new DockPanel { Background = ui.Paper, LastChildFill = true };
             DockPanel.SetDock(head, Dock.Top); root.Children.Add(head);
             var language = ActionButton(T("English", "Български"), () =>
             {
                 SwitchLanguage();
             });
-            language.Background = B("#28435D"); language.Foreground = Brushes.White; language.FontSize = 13;
+            language.Background = ui.Soft; language.Foreground = ui.AccentInk; language.FontSize = 13;
             language.Margin = new Thickness(0, 11, 22, 11); DockPanel.SetDock(language, Dock.Right); head.Children.Add(language);
-            var brand = Text("◈    CONTOUR CAD     /     0.9.4", 15, Brushes.White, true);
-            brand.Margin = new Thickness(27, 0, 0, 0); head.Children.Add(brand);
+            var theme = ActionButton(ui.dark ? T("Светла тема", "Light mode") : T("Тъмна тема", "Dark mode"), SwitchTheme);
+            theme.FontSize = 13; theme.Background = ui.Soft; theme.Margin = new Thickness(0, 11, 8, 11);
+            DockPanel.SetDock(theme, Dock.Right); head.Children.Add(theme);
+            var mark = Mark(35); mark.Margin = new Thickness(27, 11, 10, 8); head.Children.Add(mark);
+            var brand = Text("Contour CAD", 18, ui.Ink, true);
+            head.Children.Add(brand);
+            var version = Text("0.9.5", 13, ui.Muted); version.Margin = new Thickness(10, 3, 0, 0); head.Children.Add(version);
             var footer = new DockPanel { Margin = new Thickness(25, 10, 25, 11) };
             DockPanel.SetDock(footer, Dock.Bottom); root.Children.Add(footer);
             var cancel = ActionButton(initial ? T("Изход", "Exit") : T("Отказ", "Cancel"), Close);
@@ -101,12 +105,11 @@ partial class Studio
             var label = Text("Ctrl + O", 12, ui.Muted); label.Margin = new Thickness(10, 0, 0, 0); footer.Children.Add(label);
             var main = new StackPanel();
             root.Children.Add(new ScrollViewer { Content = main, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
-            main.Children.Add(new Border { Background = ui.Paper, Padding = new Thickness(27, 17, 27, 13), Child = templates });
-            var title = Text(T("Какво ще чертаете?", "What would you like to design?"), 25, ui.Ink, true);
+            main.Children.Add(new Border { Background = ui.Paper, Padding = new Thickness(27, 7, 27, 10), Child = templates });
+            var title = Text(T("Какво ще чертаете?", "What would you like to design?"), 27, ui.Ink, true);
             templates.Children.Add(title);
             var choices = new UniformGrid { Rows = 1, Columns = 5, Margin = new Thickness(-5, 15, -5, 9) };
             templates.Children.Add(choices);
-            string[] icons = ["Sketch", "Extrude", "SheetMetal", "FrameMetal", "Print"];
             for (int i = 0; i < 5; i++)
             {
                 int id = i;
@@ -115,13 +118,13 @@ partial class Studio
                 tile.HorizontalContentAlignment = HorizontalAlignment.Stretch; tile.VerticalContentAlignment = VerticalAlignment.Stretch;
                 var body = new Grid { Height = 94 };
                 var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-                stack.Children.Add(ui.ToolIcon(icons[i], 36));
+                stack.Children.Add(ProjectGlyph((NewKind)i));
                 var text = Text(Names[i], 14, ui.Ink, true); text.HorizontalAlignment = HorizontalAlignment.Center; text.Margin = new Thickness(0, 5, 0, 0);
                 stack.Children.Add(text); body.Children.Add(stack);
-                var tick = ticks[i] = Text("✓", 15, Accent, true);
+                var tick = ticks[i] = Text("\uE73E", 14, Accent, true); tick.FontFamily = new FontFamily("Segoe MDL2 Assets");
                 tick.HorizontalAlignment = HorizontalAlignment.Right; tick.VerticalAlignment = VerticalAlignment.Top; tick.Margin = new Thickness(0, 3, 9, 0);
                 body.Children.Add(tick);
-                tile.Content = new Border { Child = body, CornerRadius = new CornerRadius(4) };
+                tile.Content = new Border { Child = body, CornerRadius = new CornerRadius(8) };
                 AutomationProperties.SetName(tile, Names[i]); choices.Children.Add(tile);
             }
             var help = new DockPanel { Height = 34 };
@@ -141,7 +144,7 @@ partial class Studio
             AutomationProperties.SetName(fileBox, fileLabel); row.Children.Add(fileBox);
             var folders = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
             var change = ActionButton(T("Промени папката…", "Change folder…"), PickDirectory);
-            change.Padding = new Thickness(8, 5, 8, 5); change.FontSize = 13; change.Foreground = Accent;
+            change.Padding = new Thickness(8, 5, 8, 5); change.FontSize = 13; change.Foreground = Accent; change.Background = ui.Paper;
             DockPanel.SetDock(change, Dock.Right); folders.Children.Add(change);
             location = Text("", 13, ui.Muted); ShowFolder(); folders.Children.Add(location);
             templates.Children.Add(folders);
@@ -151,9 +154,21 @@ partial class Studio
             recentArea.Margin = new Thickness(27, 15, 27, 3); main.Children.Add(recentArea);
             Select(selectedKind); ValidateName(); ShowRecent();
         }
+        void Rebuild()
+        {
+            Draw();
+            if (!IsLoaded) return;
+            UpdateLayout();
+            FocusManager.SetFocusedElement(this, fileBox);
+            fileBox.Focus();
+        }
+        internal void SwitchTheme()
+        {
+            planeIndex = plane.SelectedIndex; ui.dark = !ui.dark; ui.StyleWindow(this); Rebuild();
+        }
         internal void SwitchLanguage()
         {
-            planeIndex = plane.SelectedIndex; ui.en = !ui.en; Draw(); fileBox.Focus();
+            planeIndex = plane.SelectedIndex; ui.en = !ui.en; Rebuild();
         }
         internal void Select(NewKind kind)
         {
@@ -171,7 +186,7 @@ partial class Studio
                 bool on = i == (int)kind;
                 var border = (Border)tiles[i].Content;
                 border.BorderBrush = on ? Accent : ui.Line; border.BorderThickness = new Thickness(on ? 2 : 1);
-                tiles[i].Background = on ? ui.Selected : ui.Soft; ticks[i].Visibility = on ? Visibility.Visible : Visibility.Hidden;
+                tiles[i].Background = on ? ui.Selected : ui.Paper; ticks[i].Visibility = on ? Visibility.Visible : Visibility.Hidden;
                 AutomationProperties.SetItemStatus(tiles[i], on ? T("Избрано", "Selected") : "");
             }
         }
@@ -182,7 +197,7 @@ partial class Studio
         internal void ValidateName()
         {
             if (create == null) return;
-            create.IsEnabled = false; fileBox.BorderBrush = ui.Line;
+            create.IsEnabled = false; fileBox.BorderBrush = ui.FieldLine;
             suffix.Visibility = fileBox.Text.Trim().EndsWith(ProjectFiles.Extension, StringComparison.OrdinalIgnoreCase) ? Visibility.Collapsed : Visibility.Visible;
             var file = ProjectFiles.FileTitle(fileBox.Text);
             if (string.IsNullOrWhiteSpace(fileBox.Text))
@@ -281,14 +296,15 @@ partial class Studio
             button.HorizontalContentAlignment = HorizontalAlignment.Stretch; button.VerticalContentAlignment = VerticalAlignment.Stretch;
             button.ToolTip = path; AutomationProperties.SetName(button, title + " " + subtitle);
             var content = new StackPanel();
-            var preview = new Grid { Height = 101, Background = B("#E6EFF7") };
+            var preview = new Grid { Height = 91, Margin = new Thickness(5, 5, 5, 0), Background = ProjectImage.Backdrop() };
+            preview.SizeChanged += (_, _) => preview.Clip = new RectangleGeometry(new Rect(preview.RenderSize), 6, 6);
             var picture = ProjectImage.Decode(image);
-            if (picture != null) preview.Children.Add(new Image { Source = picture, Stretch = Stretch.UniformToFill });
+            if (picture != null) preview.Children.Add(new Image { Source = picture, Stretch = Stretch.Uniform });
             else preview.Children.Add(ui.ToolIcon("Sketch", 40));
             content.Children.Add(preview);
             var label = Text(title, 14, ui.Ink, true); label.Margin = new Thickness(11, 7, 9, 0); content.Children.Add(label);
             var sub = Text(subtitle, 12, ui.Muted); sub.FontWeight = FontWeights.Normal; sub.Margin = new Thickness(11, 2, 9, 8); content.Children.Add(sub);
-            button.Content = new Border { Child = content, BorderBrush = ui.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4) };
+            button.Content = new Border { Child = content, BorderBrush = ui.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8) };
             if (recent)
             {
                 var menu = new ContextMenu();

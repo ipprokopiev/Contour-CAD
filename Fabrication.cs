@@ -121,7 +121,7 @@ partial class MetalWindow : Workbench
             btn.Content = col; return btn;
         }
         void Icon(string icon, string caption, Action action) => IconButton(icon, caption, action);
-        void Divider() => ribbon.Children.Add(new Border { Width = 1, Height = 46, Background = Paint("#9DADBC"), Margin = new Thickness(7, 3, 7, 3) });
+        void Divider() => ribbon.Children.Add(new Border { Width = 1, Height = 46, Background = app.Line, Margin = new Thickness(7, 3, 7, 3) });
         if (!frame)
         {
             Icon("Rectangle", T("Лист", "Blank"), () => Preset(MetalSpec.Blank));
@@ -154,7 +154,7 @@ partial class MetalWindow : Workbench
         }
         Icon("Export", "STEP", () => Run("step"));
         if (!frame) Icon("Dim", T("Сгъвки CSV", "Bends CSV"), () => Run("csv"));
-        Docked(new Border { Background = PanelColor, Child = ribbon, BorderBrush = Paint("#8EABBF"), BorderThickness = new Thickness(0, 0, 0, 1) }, Dock.Top);
+        Docked(new Border { Background = PanelColor, Child = ribbon, BorderBrush = app.Line, BorderThickness = new Thickness(0, 0, 0, 1) }, Dock.Top);
         Docked(new ScrollViewer { Content = summary, Width = 215, Background = PanelColor, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, Dock.Left);
         InitScene(); Inputs(Spec); Loaded += (_, _) => Run("view");
     }

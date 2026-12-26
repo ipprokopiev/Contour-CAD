@@ -20,11 +20,18 @@ static partial class Tests
             var cancel = Run(x => x.Close(), false); Check(cancel.ChosenPath == null);
             var project = Run(x =>
             {
-                x.SwitchLanguage(); x.SwitchLanguage();
+                x.plane.IsDropDownOpen = true; x.UpdateLayout();
+                Check(x.plane.Template.FindName("PART_Popup", x.plane) is System.Windows.Controls.Primitives.Popup { IsOpen: true });
+                x.plane.SelectedIndex = 1; x.plane.IsDropDownOpen = false;
+                x.SwitchLanguage(); x.SwitchTheme(); x.SwitchLanguage();
+                Check(x.plane.SelectedIndex == 1);
+                Check(ui.dark);
+                Check(FocusManager.GetFocusedElement(x) == x.fileBox);
+                Check(!x.IsActive || x.fileBox.IsKeyboardFocused);
                 x.fileBox.Text = "Нов проект";
                 x.create.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             }, true);
-            Check(File.Exists(project.ChosenPath));
+            Check(File.Exists(project.ChosenPath)); Check(project.Frames.Last().Sketch.Plane == Plane.XZ);
             ui.Adopt(project.Frames, project.ChosenPath);
             Check(ui.recents.List().Single().FileName == project.ChosenPath);
             var existing = Run(x => x.LoadProject(ui.recents.List().Single().FileName, null), true);
@@ -60,6 +67,12 @@ static partial class Tests
             var dialog = new Studio.StartWindow(ui, true) { directory = root };
             Check(!dialog.create.IsEnabled);
             RenderHome(dialog, "Welcome");
+            Check(ui.Icon is BitmapFrame { PixelWidth: 512 } && dialog.Icon == ui.Icon);
+            Check(dialog.create.Style != null && dialog.fileBox.Style != null);
+            dialog.fileBox.Text = "Основа"; dialog.Select(NewKind.Part); dialog.SwitchTheme();
+            Check(ui.dark && dialog.fileBox.Text == "Основа" && dialog.selectedKind == NewKind.Part && dialog.create.IsEnabled);
+            Check(dialog.Resources["Surface"] == ui.Paper && dialog.fileBox.Foreground == ui.Ink);
+            dialog.SwitchTheme(); Check(!ui.dark && dialog.Resources["Surface"] == ui.Paper);
             dialog.fileBox.Text = "ABC"; dialog.SwitchLanguage(); Check(ui.en && dialog.fileBox.Text == "ABC"); dialog.SwitchLanguage(); Check(!ui.en);
             foreach (string bad in new[] { "", "  ", ".contour9", "..", "a/part", @".\file", "LPT3.dxf", "aux", "Con", "x.", "bad:name", "A*B" })
             {
@@ -109,7 +122,10 @@ static partial class Tests
             var display = new Studio.StartWindow(ui, true);
             display.fileBox.Text = "Нов корпус"; display.Select(NewKind.Sheet);
             RenderHome(display, "Recent");
-            ui.dark = ui.en = true; RenderHome(new Studio.StartWindow(ui, false), "Recent-dark", 795, 535);
+            display.SwitchLanguage(); display.SwitchTheme();
+            RenderHome(display, "Recent-dark");
+            RenderHome(display, "Compact", 750, 495);
+            Check(ui.dark && ui.en && display.selectedKind == NewKind.Sheet && display.fileBox.Text == "Нов корпус");
             var items = ui.recents.List();
             foreach (var p in items) ui.recents.Forget(p.FileName);
             Check(File.Exists(first) && ui.recents.List().Length == 0);

@@ -28,7 +28,7 @@ partial class Studio
         }
         void InitView()
         {
-            Host.Background = new LinearGradientBrush(ui.dark ? Color.FromRgb(32, 42, 55) : Color.FromRgb(215, 228, 241), ui.dark ? Color.FromRgb(49, 62, 75) : Color.FromRgb(249, 251, 253), 90);
+            Host.Background = ui.StagePaint;
             var view = new Viewport3D { Camera = eye, IsHitTestVisible = false };
             var scene = new Model3DGroup();
             scene.Children.Add(new AmbientLight(Color.FromRgb(112, 121, 138)));
@@ -40,12 +40,8 @@ partial class Studio
             var row = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(0, 0, 0, 12),
-                Background = ui.Paper
             };
-            Host.Children.Add(row);
+            Host.Children.Add(new Border { Child = row, Background = ui.Paper, Padding = new Thickness(4, 1, 4, 1), BorderBrush = ui.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 12) });
             ui.Btn(row, "ISO", () => { az = -Math.PI / 4; el = .62; Fit(); });
             ui.Btn(row, T("Побери", "Fit"), Fit);
             ui.Btn(row, "−", () => Zoom(1.2)); ui.Btn(row, "+", () => Zoom(1 / 1.2));

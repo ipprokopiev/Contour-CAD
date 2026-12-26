@@ -66,12 +66,12 @@ partial class Studio
     void Welcome(bool initial)
     {
         if (busy) return;
-        bool oldLanguage = en;
+        bool oldLanguage = en, oldTheme = dark;
         var dialog = new StartWindow(this, initial) { Owner = this };
         if (dialog.ShowDialog() != true)
         {
             if (initial) Close();
-            else if (oldLanguage != en) Refresh();
+            else if (oldLanguage != en || oldTheme != dark) { if (model) ShowScene(false); else Refresh(); }
             return;
         }
         layout.IsEnabled = true;

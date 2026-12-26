@@ -48,10 +48,10 @@ partial class Studio
         {
             var draw = new DrawingGroup();
             var outline = Geometry.Parse(paths[key]);
-            var fill = new LinearGradientBrush(Color.FromRgb(203, 232, 248), Color.FromRgb(82, 138, 178), 60);
-            var border = new Pen(B("#315D7C"), 1.15) { LineJoin = PenLineJoin.Round };
+            var fill = new LinearGradientBrush(Color.FromRgb(192, 237, 255), Color.FromRgb(51, 135, 243), 66);
+            var border = new Pen(B(dark ? "#9CD4FF" : "#145798"), 1.05) { LineJoin = PenLineJoin.Round };
             draw.Children.Add(new GeometryDrawing(fill, border, outline));
-            void Overlay(string data, string color) => draw.Children.Add(new GeometryDrawing(B(color), new Pen(B("#365874"), .8), Geometry.Parse(data)));
+            void Overlay(string data, string color) => draw.Children.Add(new GeometryDrawing(B(color), new Pen(B(dark ? "#D5EFFF" : "#134F9A"), .8), Geometry.Parse(data)));
             switch (key)
             {
                 case "Shell": Overlay("M6,6 L12,3 18,6 12,9 Z", "#395775"); break;
@@ -67,7 +67,7 @@ partial class Studio
             }
             return new Image { Source = new DrawingImage(draw), Width = size, Height = size, Margin = new Thickness(1, 2, 1, 2) };
         }
-        var c = B(key is "Delete" or "Cut" ? "#E36C3D" : key is "Hole" or "Fillet" or "Chamfer" ? "#1AA58F" : dark ? "#7AC6FF" : "#247DC1");
+        var c = B(key is "Delete" or "Cut" ? "#E36C3D" : key is "Hole" or "Fillet" or "Chamfer" ? "#1AA58F" : dark ? "#7AC6FF" : "#1169D8");
         return new System.Windows.Shapes.Path
         {
             Data = Geometry.Parse(paths.GetValueOrDefault(key, paths["Body"])),
@@ -75,7 +75,7 @@ partial class Studio
             Stroke = c,
             StrokeThickness = 1.65,
             StrokeLineJoin = PenLineJoin.Round,
-            Fill = key is "Line" or "Snap" or "Dim" or "Fit" or "Import" or "Export" ? null : B(dark ? "#3E5870" : "#DCEBFA"),
+            Fill = key is "Line" or "Snap" or "Dim" or "Fit" or "Import" or "Export" ? null : B(dark ? "#264875" : "#DBECFF"),
             Width = size,
             Height = size,
             HorizontalAlignment = HorizontalAlignment.Center,

@@ -1,6 +1,7 @@
 partial class Studio
 {
-    readonly DockPanel layout = new();
+    readonly DockPanel layout = new(), headerBar = new();
+    readonly StackPanel optionsBar = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 9, 0) };
     readonly StackPanel top = new(), tabs = new(), tools = new(), tree = new(), properties = new(), timeline = new(), foot = new();
     readonly Grid stage = new();
     readonly ScrollViewer inspector = new(), historyBar = new();
@@ -11,18 +12,14 @@ partial class Studio
         if (!palette.TryGetValue(hex, out var b)) { b = (Brush)new BrushConverter().ConvertFromString(hex); b.Freeze(); palette.Add(hex, b); }
         return b;
     }
-    Brush Paper => B(dark ? "#253241" : "#FFFFFF");
-    Brush Soft => B(dark ? "#1D2734" : "#F1F4F7");
-    Brush Ink => B(dark ? "#EBF2FA" : "#233A50");
-    Brush Muted => B(dark ? "#B1C1D2" : "#576E82");
-    Brush Line => B(dark ? "#405365" : "#D7DFE6");
-    Brush Selected => B(dark ? "#385D7B" : "#D7EDFC");
     void Layout()
     {
         Content = layout;
         void Add(FrameworkElement el, Dock dock) { DockPanel.SetDock(el, dock); layout.Children.Add(el); }
         foreach (var p in new[] { top, tabs, tools, timeline, foot }) p.Orientation = Orientation.Horizontal;
-        Add(top, Dock.Top); Add(new ScrollViewer { Content = tabs, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto }, Dock.Top);
+        Add(headerBar, Dock.Top);
+        DockPanel.SetDock(top, Dock.Left); DockPanel.SetDock(optionsBar, Dock.Right);
+        Add(new ScrollViewer { Content = tabs, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto }, Dock.Top);
         Add(new ScrollViewer { Content = tools, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto }, Dock.Top);
         Add(foot, Dock.Bottom);
         historyBar.Content = timeline; historyBar.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
@@ -50,36 +47,22 @@ partial class Studio
     }
     Button Btn(Panel parent, string text, Action action, bool on = false, string tip = null)
     {
-        bool quick = parent == top;
+        bool quick = parent == top || parent == optionsBar;
         var b = new Button
         {
             Content = text,
-            Padding = new Thickness(10, 6, 10, 6),
+            Padding = new Thickness(quick ? 9 : 10, 6, quick ? 9 : 10, 6),
             Margin = new Thickness(2, 3, 2, 3),
-            Background = quick ? B("#26394B") : on ? B("#096EA9") : parent == tree ? Paper : Soft,
-            Foreground = on || quick ? Brushes.White : Ink,
+            Background = on ? PrimaryFill : parent == tree || quick ? Paper : Soft,
+            Foreground = on ? Brushes.White : Ink,
             BorderThickness = new Thickness(0),
             ToolTip = tip ?? text,
             Cursor = Cursors.Hand
         };
-        b.Template = FlatButton;
+        Accessible(b, text == "" ? tip ?? "" : text);
+        if (quick) { b.VerticalAlignment = VerticalAlignment.Center; b.FontWeight = FontWeights.Medium; b.Margin = new Thickness(1, 3, 1, 3); }
         b.Click += (_, _) => Guard(action); parent.Children.Add(b); return b;
     }
-    static readonly ControlTemplate FlatButton = (ControlTemplate)System.Windows.Markup.XamlReader.Parse("""
-        <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" TargetType="Button">
-          <Border Background="{TemplateBinding Background}" CornerRadius="3">
-            <Grid>
-              <Border Name="highlight" CornerRadius="3"/>
-              <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
-            </Grid>
-          </Border>
-          <ControlTemplate.Triggers>
-            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="highlight" Property="Background" Value="#384DA9ED"/></Trigger>
-            <Trigger Property="IsPressed" Value="True"><Setter TargetName="highlight" Property="Background" Value="#654DA9ED"/></Trigger>
-            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.58"/></Trigger>
-          </ControlTemplate.Triggers>
-        </ControlTemplate>
-        """);
     void Examples()
     {
         var menu = new ContextMenu();
@@ -127,13 +110,13 @@ partial class Studio
     }
     void Browser()
     {
-        var header = Label(tree, L("▾    СТРУКТУРА", "▾    BROWSER"), true);
-        header.Background = Soft; header.Padding = new Thickness(11, 7, 0, 7); header.Margin = new Thickness(0); header.FontSize = 11.5;
-        Label(tree, "◈   " + (name == "" ? L("Без име", "Untitled") : name), true);
+        var header = Label(tree, L("Структура", "Browser"), true);
+        header.Background = Paper; header.Padding = new Thickness(11, 7, 0, 7); header.Margin = new Thickness(0); header.FontSize = 15;
+        Label(tree, (name == "" ? L("Без име", "Untitled") : name), true);
         void Row(string title, string icon, Action click, bool selected, ContextMenu menu = null)
         {
             var b = Btn(tree, "", click, false, title); b.Background = selected ? Selected : Paper; b.HorizontalContentAlignment = HorizontalAlignment.Left;
-            b.Padding = new Thickness(15, 0, 2, 0); b.Margin = new Thickness(0);
+            b.Padding = new Thickness(12, 2, 2, 2); b.Margin = new Thickness(5, 1, 5, 1); b.Foreground = selected ? AccentInk : Ink;
             var row = new StackPanel { Orientation = Orientation.Horizontal }; row.Children.Add(ToolIcon(icon, 16));
             row.Children.Add(new TextBlock { Text = title, Margin = new Thickness(8, 3, 0, 3) }); b.Content = row; b.ContextMenu = menu;
         }
@@ -218,28 +201,32 @@ partial class Studio
     {
         EndPull();
         Caption(); apply = null;
-        foreach (var bar in new[] { top, tabs, tools, tree, properties, timeline, foot }) bar.Children.Clear();
-        layout.Background = Line; top.Background = B("#182939"); tabs.Background = Soft;
+        foreach (var bar in new[] { top, optionsBar, tabs, tools, tree, properties, timeline, foot }) bar.Children.Clear();
+        StyleWindow(this);
+        headerBar.Children.Clear(); headerBar.Children.Add(top); headerBar.Children.Add(optionsBar);
+        layout.Background = Line; headerBar.Background = top.Background = Paper; tabs.Background = Soft;
         tools.Background = tree.Background = inspector.Background = historyBar.Background = Paper; foot.Background = Soft;
         coords.Foreground = status.Foreground = Muted;
-        var title = Label(top, "◈   CONTOUR   /   0.9.4", true, "#FFFFFF"); title.Margin = new Thickness(13, 10, 20, 7);
-        Btn(top, L("Нов", "New"), () => Welcome(false), tip: "Ctrl + N");
+        var logo = Mark(29); logo.Margin = new Thickness(14, 6, 8, 6); top.Children.Add(logo);
+        var title = Label(top, "Contour CAD", true); title.Margin = new Thickness(0, 0, 16, 0); title.VerticalAlignment = VerticalAlignment.Center; title.FontSize = 16;
+        var createNew = Btn(top, L("＋  Нов", "＋  New"), () => Welcome(false), tip: "Ctrl + N"); createNew.Background = Selected; createNew.Foreground = AccentInk;
         Btn(top, L("Отвори", "Open"), Open, tip: "Ctrl + O");
         var save = Btn(top, L("Запиши", "Save"), Save, tip: "Ctrl + S  ·  " + L("Запиши като", "Save as") + "  Ctrl + Shift + S");
         save.ContextMenu = new ContextMenu();
         Item(save.ContextMenu, L("Запиши като…", "Save as…"), SaveAs);
-        Btn(top, "↶", () => History(false), tip: "Ctrl + Z").IsEnabled = past.Count != 0;
-        Btn(top, "↷", () => History(true), tip: "Ctrl + Y").IsEnabled = future.Count != 0;
-        Btn(top, L("Примери  ▾", "Examples  ▾"), Examples);
-        Btn(top, L("↓  Обновления", "↓  Updates"), ShowUpdates, tip: L("Провери за нова версия в GitHub", "Check GitHub for a new version"));
-        Btn(top, en ? "Български" : "English", () => { en = !en; if (model) ShowScene(false); else Refresh(); });
-        Btn(top, dark ? L("☀  Светла", "☀  Light") : L("◐  Тъмна", "◐  Dark"), () => { dark = !dark; if (model) ShowScene(false); else Refresh(); });
-        var document = Label(top, "    ◇   " + (name == "" ? L("Без име", "Untitled") : name) + (Dirty ? "   *" : "") + "      ", true);
-        document.Margin = new Thickness(14, 4, 0, 0); document.Padding = new Thickness(5, 6, 9, 5); document.Background = Soft;
+        var undo = Btn(top, "\uE7A7", () => History(false), tip: L("Отмени", "Undo") + "   Ctrl + Z"); undo.IsEnabled = past.Count != 0;
+        var redo = Btn(top, "\uE7A6", () => History(true), tip: L("Възстанови", "Redo") + "   Ctrl + Y"); redo.IsEnabled = future.Count != 0;
+        foreach (var control in new[] { undo, redo }) { control.FontFamily = new FontFamily("Segoe MDL2 Assets"); control.FontSize = 15; Accessible(control, (string)control.ToolTip); }
+        Btn(optionsBar, L("Примери  ▾", "Examples  ▾"), Examples);
+        Btn(optionsBar, L("↓  Обновления", "↓  Updates"), ShowUpdates, tip: L("Провери за нова версия в GitHub", "Check GitHub for a new version"));
+        Btn(optionsBar, en ? "Български" : "English", () => { en = !en; if (model) ShowScene(false); else Refresh(); });
+        Btn(optionsBar, dark ? L("☀  Светла", "☀  Light") : L("◐  Тъмна", "◐  Dark"), () => { dark = !dark; if (model) ShowScene(false); else Refresh(); });
+        var document = Label(headerBar, (name == "" ? L("Без име", "Untitled") : name) + (Dirty ? "   *" : ""), true);
+        document.Margin = new Thickness(14, 0, 8, 0); document.VerticalAlignment = VerticalAlignment.Center; document.TextAlignment = TextAlignment.Center; document.TextWrapping = TextWrapping.NoWrap; document.TextTrimming = TextTrimming.CharacterEllipsis; document.ToolTip = document.Text;
         Tabs();
         Ribbon(); Browser();
-        var heading = Label(properties, "▾    " + (command != "" ? L("КОМАНДА", "COMMAND") : model ? L("СВОЙСТВА", "PROPERTIES") : L("ПАЛИТРА ЗА СКИЦА", "SKETCH PALETTE")), true);
-        heading.Background = Soft; heading.Padding = new Thickness(11, 7, 0, 7); heading.Margin = new Thickness(0); heading.FontSize = 11.5;
+        var heading = Label(properties, command != "" ? L("Команда", "Command") : model ? L("Свойства", "Properties") : L("Палитра за скица", "Sketch palette"), true);
+        heading.Background = Paper; heading.Padding = new Thickness(11, 7, 0, 7); heading.Margin = new Thickness(0); heading.FontSize = 15;
         if (command == "Constraints") RelationsPanel();
         else if (model || command != "") PanelTools(); else SketchTools();
         if (!model && doc.Items.Length > 0)
@@ -247,7 +234,7 @@ partial class Studio
             int dof = Constraints.Freedom(doc, new Parameters(design.Variables));
             if (dof >= 0) Label(properties, dof == 0 ? L("✓ Напълно определена", "✓ Fully constrained") : L("Степени на свобода   ", "Degrees of freedom   ") + dof, true, dof == 0 ? "#169D7F" : null);
         }
-        Label(timeline, L("ИСТОРИЯ", "HISTORY"), true);
+        Label(timeline, L("История", "History"), true);
         Btn(timeline, "|◀", () => Jump(0));
         Btn(timeline, "◀", () => History(false), tip: "Ctrl + Z").IsEnabled = past.Count > 0;
         Btn(timeline, "▶", () => History(true), tip: "Ctrl + Y").IsEnabled = future.Count > 0;
@@ -263,7 +250,7 @@ partial class Studio
             Item(menu, L("Върни до тук", "Roll back here"), () => Jump(n));
             b.ContextMenu = menu;
             if (i > past.Count) b.Opacity = .4;
-            if (i == past.Count) timeline.Children.Add(new Border { Width = 3, Background = B("#E98728"), Margin = new Thickness(0, 4, 2, 4) });
+            if (i == past.Count) timeline.Children.Add(new Border { Width = 3, Background = PrimaryFill, Margin = new Thickness(0, 4, 2, 4) });
         }
         Btn(timeline, "▶|", () => Jump(all.Length - 1));
         if (future.Count == 0) historyBar.ScrollToRightEnd();

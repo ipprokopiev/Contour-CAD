@@ -15,14 +15,15 @@ partial class Studio
             ShowInTaskbar = false,
             FontSize = 13
         };
+        StyleWindow(win);
         var layout = new DockPanel { Background = Paper }; win.Content = layout;
         var variants = new List<Variant>(design.Variants);
-        var title = new DockPanel { Background = B("#192F43"), LastChildFill = true };
+        var title = new DockPanel { Background = Paper, LastChildFill = true };
         void Put(UIElement el, Dock side) { DockPanel.SetDock(el, side); layout.Children.Add(el); }
         Put(title, Dock.Top);
-        var msg = new TextBlock { Foreground = Brushes.White, Text = L("ƒx    Параметри", "ƒx    Parameters"), FontWeight = FontWeights.SemiBold, FontSize = 18, Margin = new Thickness(16, 12, 16, 12) };
+        var msg = new TextBlock { Foreground = Ink, Text = L("ƒx    Параметри", "ƒx    Parameters"), FontWeight = FontWeights.SemiBold, FontSize = 18, Margin = new Thickness(16, 12, 16, 12) };
         title.Children.Add(msg);
-        var toolbar = new StackPanel { Orientation = Orientation.Horizontal, Background = Soft, Margin = new Thickness(0, 0, 0, 4) };
+        var toolbar = new WrapPanel { Orientation = Orientation.Horizontal, Background = Soft, Margin = new Thickness(0, 0, 0, 4) };
         Put(toolbar, Dock.Top);
         var bottom = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(10) };
         Put(bottom, Dock.Bottom);
@@ -112,7 +113,7 @@ partial class Studio
         {
             var key = Input(v.Name); var unit = new ComboBox { ItemsSource = new[] { "mm", "cm", "m", "in", "deg", "rad", "1" }, SelectedItem = v.Unit, Margin = new Thickness(2), Padding = new Thickness(6, 4, 4, 4) };
             var expr = Input(v.Formula); var result = Text(""); var note = Input(v.Note);
-            var remove = new Button { Content = "×", FontSize = 16, Foreground = Ink, Margin = new Thickness(3), BorderThickness = new Thickness(0), Background = Soft };
+            var remove = new Button { Content = "×", ToolTip = L("Премахни параметъра", "Remove parameter"), FontSize = 16, Foreground = Ink, Margin = new Thickness(3), BorderThickness = new Thickness(0), Background = Soft };
             var row = Row(user, key, unit, expr, result, note, remove);
             variables.Add((row, key, unit, expr, result, note));
             remove.Click += (_, _) => { variables.RemoveAll(v => v.row == row); user.Children.Remove(row); Validate(false); };
@@ -126,6 +127,7 @@ partial class Studio
         }, true);
         Btn(toolbar, L("Провери", "Check"), () => Validate(false));
         var choice = new ComboBox { IsEditable = true, Width = 162, Margin = new Thickness(10, 4, 4, 4), Padding = new Thickness(5), ToolTip = L("Име на вариант", "Variant name") };
+        Accessible(choice, L("Име на вариант", "Variant name"));
         void Options(string text) { choice.ItemsSource = variants.Select(v => v.Name).ToArray(); choice.Text = text; }
         Options(variants.FirstOrDefault()?.Name ?? L("Вариант 1", "Variant 1")); toolbar.Children.Add(choice);
         Btn(toolbar, L("Запази вариант", "Store variant"), () =>
@@ -210,6 +212,3 @@ partial class Studio
         var win = ParameterWindow(index); win.Owner = this; win.ShowDialog();
     }
 }
-
-
-

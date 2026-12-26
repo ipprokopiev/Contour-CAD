@@ -2,6 +2,7 @@
 *.contour* binary
 *.pdf binary
 *.png binary
+*.ico binary
 *.3mf binary
 *.stl binary
 *.step -text

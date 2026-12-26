@@ -18,7 +18,7 @@ partial class MetalWindow
     void InitScene()
     {
         root.Children.Add(host);
-        host.Background = new LinearGradientBrush(app.dark ? Color.FromRgb(30, 43, 59) : Color.FromRgb(221, 231, 240), app.dark ? Color.FromRgb(55, 73, 91) : Color.FromRgb(249, 251, 253), 90);
+        host.Background = app.StagePaint;
         scene.Camera = cam; host.Children.Add(scene); host.Children.Add(cube); host.Children.Add(flatView);
         flatView.Child = blank; flatView.RenderTransform = sheetTransform;
         var nav = new WrapPanel { Background = PanelColor, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 12) };

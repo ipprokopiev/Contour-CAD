@@ -11,26 +11,25 @@ partial class Studio
     }
     void Tabs()
     {
-        var workspace = Label(tabs, L("ПРОЕКТИРАНЕ", "DESIGN"), true);
-        workspace.Margin = new Thickness(12, 9, 10, 7); workspace.FontSize = 12;
+        tabs.Children.Add(new Border { Width = 7 });
         void Tab(string title, Action click, bool on, bool enabled = true)
         {
-            var b = Btn(tabs, title, click); b.Background = Soft; b.IsEnabled = enabled;
-            b.FontWeight = on ? FontWeights.Bold : FontWeights.Medium; b.FontSize = 12;
-            b.Foreground = on ? B(dark ? "#74CDFF" : "#006EAD") : Muted;
-            b.Margin = new Thickness(3, 0, 3, 0); b.Padding = new Thickness(5, 7, 5, 6);
-            if (on) tabs.Children.Add(new Border { Background = B("#168ACA"), Height = 3, VerticalAlignment = VerticalAlignment.Bottom, Width = 58, Margin = new Thickness(-62, 0, 4, 0), IsHitTestVisible = false });
+            var b = Btn(tabs, title, click); b.Background = on ? Paper : Soft; b.IsEnabled = enabled;
+            b.FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal; b.FontSize = 13;
+            b.Foreground = on ? AccentInk : Ink;
+            b.Margin = new Thickness(1, 4, 1, 4); b.Padding = new Thickness(8, 5, 8, 5);
+            if (on) { b.BorderBrush = Line; b.BorderThickness = new Thickness(1); }
         }
-        Tab(L("ТЕЛА", "SOLID"), () => Switch(true), model && !extras, bodies.Length > 0 || selected >= 0);
-        Tab(L("СКИЦА", "SKETCH"), () => Switch(false), !model && !extras);
-        Tab(L("ЛАМАРИНА", "SHEET METAL"), () => OpenMetal(false), false);
-        Tab(L("РАМКИ", "FRAMES"), () => OpenMetal(true), false);
-        Tab(L("СГЛОБКА", "ASSEMBLE"), OpenAssembly, false, bodies.Length > 0);
-        Tab(L("ПРОИЗВОДСТВО", "MANUFACTURE"), OpenCam, false);
-        Tab(L("3D ПЕЧАТ", "3D PRINT"), () => OpenPrint(), false);
-        Tab(L("ЧЕРТЕЖ", "DRAWING"), OpenDrawing, false, bodies.Length > 0);
-        Tab(L("ИЗГЛЕД И ОБМЕН", "VIEW & EXCHANGE"), () => { extras = true; Refresh(); }, extras);
-        var fx = Btn(tabs, "ƒx   " + Tr("Parameters"), () => ParametersDialog(), true, "Ctrl + P"); fx.FontWeight = FontWeights.SemiBold; fx.Padding = new Thickness(12, 4, 12, 4);
+        Tab(L("Тела", "Solid"), () => Switch(true), model && !extras, bodies.Length > 0 || selected >= 0);
+        Tab(L("Скица", "Sketch"), () => Switch(false), !model && !extras);
+        Tab(L("Ламарина", "Sheet metal"), () => OpenMetal(false), false);
+        Tab(L("Рамки", "Frames"), () => OpenMetal(true), false);
+        Tab(L("Сглобка", "Assemble"), OpenAssembly, false, bodies.Length > 0);
+        Tab(L("Производство", "Manufacture"), OpenCam, false);
+        Tab(L("3D печат", "3D print"), () => OpenPrint(), false);
+        Tab(L("Чертеж", "Drawing"), OpenDrawing, false, bodies.Length > 0);
+        Tab(L("Изглед и обмен", "View & exchange"), () => { extras = true; Refresh(); }, extras);
+        var fx = Btn(tabs, "ƒx   " + Tr("Parameters"), () => ParametersDialog(), false, "Ctrl + P"); fx.Foreground = AccentInk; fx.FontWeight = FontWeights.SemiBold; fx.Padding = new Thickness(12, 4, 12, 4);
         if (model) Btn(tabs, L("↔   Габарити", "↔   Dimensions"), () => { measure = !measure; calculateFit = true; Orbit(); Refresh(); }, measure, "I");
         if (ActualWidth >= 1300) Label(tabs, "   " + doc.Axes + "   ·   mm");
         var search = Btn(tabs, L("⌕   Команди    S", "⌕   Commands    S"), Search);
@@ -44,14 +43,14 @@ partial class Studio
             var box = new StackPanel { Margin = new Thickness(4, 4, 4, 0) };
             tools.Children.Add(new Border { Child = box, BorderBrush = Line, BorderThickness = new Thickness(0, 0, 1, 0) });
             row = new StackPanel { Orientation = Orientation.Horizontal }; box.Children.Add(row);
-            box.Children.Add(new TextBlock { Text = title.ToUpperInvariant(), FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = Muted, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 4) });
+            box.Children.Add(new TextBlock { Text = title, FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = Muted, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 4) });
         }
         void Tool(string icon, string title, Action action, bool on = false, bool enable = true)
         {
             var b = Btn(row, "", action, on, title); b.Padding = new Thickness(7, 1, 7, 2); b.Margin = new Thickness(1); b.MinWidth = 55;
             var col = new StackPanel(); col.Children.Add(ToolIcon(icon, 28));
             col.Children.Add(new TextBlock { Text = title, FontSize = 11.5, HorizontalAlignment = HorizontalAlignment.Center });
-            b.Content = col; b.Background = on ? Selected : Paper; b.Foreground = Ink;
+            b.Content = col; b.Background = on ? Selected : Paper; b.Foreground = on ? AccentInk : Ink;
             b.IsEnabled = enable;
         }
         void Op(string op, bool enabled = true) => Tool(op, Tr(op), () => Command(op), command == op, enabled);
@@ -117,9 +116,13 @@ partial class Studio
             ResizeMode = ResizeMode.NoResize,
             ShowInTaskbar = false
         };
+        StyleWindow(popup);
         var dock = new DockPanel { Margin = new Thickness(12) }; popup.Content = dock;
         var input = new TextBox { Padding = new Thickness(9), FontSize = 16, Margin = new Thickness(0, 0, 0, 8) };
+        Accessible(input, L("Търсене на команда", "Search commands"));
         DockPanel.SetDock(input, Dock.Top); dock.Children.Add(input);
+        var result = new TextBlock { Foreground = Muted, Margin = new Thickness(9, 5, 9, 6), TextWrapping = TextWrapping.Wrap };
+        DockPanel.SetDock(result, Dock.Bottom); dock.Children.Add(result);
         var list = new ListBox { Background = Paper, Foreground = Ink, BorderThickness = new Thickness(0) }; dock.Children.Add(list);
         var actions = new List<(string, Action)>();
         void Add(string name, Action a) => actions.Add((name, a));
@@ -148,7 +151,8 @@ partial class Studio
             list.Items.Clear();
             foreach (var (title, action) in actions.Where(a => a.Item1.Contains(input.Text, StringComparison.OrdinalIgnoreCase)))
                 list.Items.Add(new ListBoxItem { Content = title, Tag = action, Padding = new Thickness(8) });
-            list.SelectedIndex = 0;
+            list.SelectedIndex = list.Items.Count == 0 ? -1 : 0;
+            result.Text = list.Items.Count == 0 ? L("Няма такава команда. Опитайте с друга дума.", "No matching commands. Try another word.") : L("↑ ↓  Избор      Enter  Изпълни      Esc  Затвори", "↑ ↓  Select      Enter  Run      Esc  Close");
         }
         void Choose() { if (list.SelectedItem is ListBoxItem item) { popup.Close(); ((Action)item.Tag)(); } }
         input.TextChanged += (_, _) => Filter(); list.MouseDoubleClick += (_, _) => Choose();

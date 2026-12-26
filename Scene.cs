@@ -35,7 +35,7 @@ partial class Studio
             Background = Paper,
             BorderBrush = Line,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(5),
+            CornerRadius = new CornerRadius(12), Padding = new Thickness(4,1,4,1),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Bottom,
             Margin = new Thickness(0, 0, 0, 14)
@@ -63,8 +63,7 @@ partial class Studio
         if (bodies.Length == 0) { ShowSketch(); return; }
         model = true; board.Reset(); stage.Children.Clear();
         if (ground.Parent is Panel old) old.Children.Remove(ground);
-        stage.Background = new LinearGradientBrush(dark ? Color.FromRgb(32, 42, 55) : Color.FromRgb(212, 222, 232),
-            dark ? Color.FromRgb(49, 62, 75) : Color.FromRgb(248, 250, 252), 90);
+        stage.Background = StagePaint;
         if (displayed != bodies) { displayed = bodies; meshes = bodies.Select(b => b.Mesh()).ToArray(); }
         bounds = Rect3D.Empty;
         for (int i = 0; i < meshes.Length; i++) if (!hidden.Contains(i)) bounds.Union(meshes[i].Bounds);
@@ -277,11 +276,3 @@ partial class Studio
         var home = Btn(cube, "⌂   ISO", () => View(-.785, .615)); home.Padding = new Thickness(6, 1, 6, 1); Canvas.SetLeft(home, 34); Canvas.SetTop(home, 110);
     }
 }
-
-
-
-
-
-
-
-

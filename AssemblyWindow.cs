@@ -66,7 +66,7 @@ class AssemblyWindow : Workbench
         drive.Children.Add(motion); drive.Children.Add(reading);
         Tool(drive, "ISO", () => View(-30, 36)); Tool(drive, "XY", () => View(-90, 89.999)); Tool(drive, "XZ", () => View(-90, 0)); Tool(drive, "YZ", () => View(0, 0));
         add = new ComboBox { ItemsSource = Keys.Select((k, i) => T("Тяло ", "Body ") + (i + 1)).ToArray(), SelectedIndex = Math.Max(0, app.active), Width = 95, Margin = new Thickness(2) };
-        var host = new Grid { Background = new LinearGradientBrush(app.dark ? Color.FromRgb(32, 46, 62) : Color.FromRgb(249, 251, 253), app.dark ? Color.FromRgb(15, 26, 38) : Color.FromRgb(206, 220, 232), 90) };
+        var host = new Grid { Background = app.StagePaint };
         root.Children.Add(host); host.Children.Add(scene); host.Children.Add(cube); scene.Camera = camera;
         Point prev = default;
         host.MouseDown += (_, e) =>
@@ -361,8 +361,3 @@ class AssemblyWindow : Workbench
         app.NavCube(d, cube, a, (x, y) => View(x * 180 / Math.PI, y * 180 / Math.PI));
     }
 }
-
-
-
-
-

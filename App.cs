@@ -32,6 +32,7 @@ partial class Studio : Window
 
     void KeyPress(KeyEventArgs e)
     {
+        if (Keyboard.FocusedElement is ComboBox { IsDropDownOpen: true } or ComboBoxItem) return;
         bool editing = Keyboard.FocusedElement is TextBox;
         if (e.Key == Key.S && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)) { e.Handled = true; SaveAs(); return; }
         if (e.Key == Key.P && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; ParametersDialog(); return; }
@@ -77,7 +78,7 @@ partial class Studio : Window
 
     void SketchTools()
     {
-        Label(properties, L("РАБОТНА РАВНИНА", "SKETCH PLANE"), true);
+        Label(properties, L("Работна равнина", "Sketch plane"), true);
         if (doc.Base != null) Label(properties, L("Стена   ·   U / V   ·   W навън", "Face   ·   U / V   ·   W outward"), true);
         var planes = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(7, 0, 0, 0) };
         properties.Children.Add(planes);

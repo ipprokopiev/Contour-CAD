@@ -11,11 +11,11 @@ static partial class Tests
         try { a(); } catch (InvalidDataException) { Check(true); return; }
         throw new Exception("Accepted");
     }
-    static void Render(Window window, string path)
+    static void Render(Window window, string path, int width = 1200, int height = 740)
     {
         var root = (FrameworkElement)window.Content;
-        root.Measure(new Size(1200, 740)); root.Arrange(new Rect(0, 0, 1200, 740)); root.UpdateLayout();
-        var bitmap = new RenderTargetBitmap(1200, 740, 96, 96, PixelFormats.Pbgra32);
+        root.Measure(new Size(width, height)); root.Arrange(new Rect(0, 0, width, height)); root.UpdateLayout();
+        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(root); var png = new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(bitmap));
         using var f = File.Create(path); png.Save(f);
     }
@@ -33,15 +33,15 @@ static partial class Tests
             }
             if (Environment.GetCommandLineArgs().Contains("--pull"))
             {
-                PullTests(); File.WriteAllText("report.txt",checks+" checks passed"); return 0;
+                PullTests(); File.WriteAllText("report.txt", checks + " checks passed"); return 0;
             }
             if (Environment.GetCommandLineArgs().Contains("--start-ui"))
             {
-                ModalTests();File.WriteAllText("report.txt",checks+" checks passed");return 0;
+                ModalTests(); File.WriteAllText("report.txt", checks + " checks passed"); return 0;
             }
             if (Environment.GetCommandLineArgs().Contains("--start"))
             {
-                StartTests();File.WriteAllText("report.txt",checks+" checks passed");return 0;
+                StartTests(); File.WriteAllText("report.txt", checks + " checks passed"); return 0;
             }
             if (Environment.GetCommandLineArgs().Contains("--parameters"))
             {
@@ -87,7 +87,7 @@ static partial class Tests
             File.WriteAllText("legacy.contour0", "{\"Round\":true,\"Width\":80,\"Depth\":50,\"Height\":25}");
             var cyl = new Solid(Sketch.Read("legacy.contour0"));
             Check(Math.Abs(cyl.Volume - 40000 * Math.PI) < 1e-8); cyl.Export("Cylinder.stl");
-            var ui = new Studio(); Render(ui, "start.png");
+            var ui = new Studio(); Render(ui, "start.png"); Render(ui, "small.png", 960, 550);
             var b = ui.board;
             void Click(double x, double y) => b.Down(b.Screen(new Point(x, y)));
             ui.SetTool(ShapeType.Rectangle); Click(-60, -30); Click(20, 30);

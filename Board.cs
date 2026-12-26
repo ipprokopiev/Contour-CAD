@@ -178,7 +178,7 @@ class Board : FrameworkElement
         base.OnRender(dc);
         if (W < 1 || H < 1) return;
         var ink = Studio.B(ui.dark ? "#8CCAFF" : "#195487"); var accent = Studio.B(ui.dark ? "#48E1CC" : "#008A83");
-        var paper = Studio.B(ui.dark ? "#162432" : "#F8FAFC");
+        var paper = Studio.B(ui.dark ? "#1B1E26" : "#FBFCFE");
         dc.DrawRectangle(paper, null, new Rect(0, 0, W, H));
         void Stroke(Point a, Point b, Brush color, double weight = 1) => dc.DrawLine(new Pen(color, weight), a, b);
         void Text(Point p, string s, Brush color, bool bg = false)
@@ -191,7 +191,7 @@ class Board : FrameworkElement
         var o = Screen(new());
         for (int level = 0; level < 2; level++)
         {
-            var color = Studio.B(ui.dark ? (level == 0 ? "#1D3040" : "#294052") : level == 0 ? "#EAF0F5" : "#D7E2EC");
+            var color = Studio.B(ui.dark ? (level == 0 ? "#232732" : "#323946") : level == 0 ? "#F0F3F8" : "#DCE4EF");
             double gap = Scale * Step / (level == 0 ? 5 : 1);
             if (gap < 4) continue;
             for (double x = o.X % gap; x < W; x += gap) Stroke(new(x, 0), new(x, H), color);
@@ -271,6 +271,3 @@ class Board : FrameworkElement
         Text(new(14, 12), axes + "    /    mm", ink, true);
     }
 }
-
-
-

@@ -4,13 +4,14 @@ static class ProjectImage
 {
     const int W = 416, H = 226;
     static Brush Paint(string hex) => Studio.B(hex);
+    internal static Brush Backdrop() => new LinearGradientBrush(Color.FromRgb(230, 239, 247), Color.FromRgb(246, 249, 252), 90);
     internal static byte[] Make(Frame frame)
     {
         var bitmap = new RenderTargetBitmap(W, H, 96, 96, PixelFormats.Pbgra32);
         var backdrop = new DrawingVisual();
         using (var dc = backdrop.RenderOpen())
         {
-            dc.DrawRectangle(new LinearGradientBrush(Color.FromRgb(230, 239, 247), Color.FromRgb(246, 249, 252), 90), null, new Rect(0, 0, W, H));
+            dc.DrawRectangle(Backdrop(), null, new Rect(0, 0, W, H));
             if (frame.Bodies.Length == 0 && !(frame.Plan?.Print?.Items.Length > 0)) DrawSketch(frame.Sketch, dc);
         }
         bitmap.Render(backdrop);

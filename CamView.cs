@@ -13,7 +13,7 @@ partial class CamWindow
     void InitCamScene()
     {
         root.Children.Add(host);
-        host.Background = new LinearGradientBrush(app.dark ? Color.FromRgb(26, 41, 57) : Color.FromRgb(211, 225, 237), app.dark ? Color.FromRgb(52, 68, 85) : Color.FromRgb(249, 251, 253), 90);
+        host.Background = app.StagePaint;
         viewport.Camera = cam; host.Children.Add(viewport); host.Children.Add(cube); host.Children.Add(legend); host.Children.Add(hint); host.Children.Add(code);
         hint.Text = T("Изчислете траекторията", "Calculate toolpath");
         Point prev = default;
@@ -208,4 +208,3 @@ partial class CamWindow
         status.Text = $"{t:0.#} / {plan.Seconds:0.#} s    ·    {plan.Distance:0.#} mm    ·    " + T("Синьо · подаване     Оранжево · бърз ход     Виолетово · Z", "Blue · feed     Orange · rapid     Violet · Z");
     }
 }
-
